@@ -1,0 +1,16 @@
+.char-counter {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    color: #6b7280;
+    text-align: right;
+}
+
+.char-counter--warning {
+    color: #d97706;
+}
+
+.char-counter--error {
+    color: #dc2626;
+    font-weight: 600;
+}

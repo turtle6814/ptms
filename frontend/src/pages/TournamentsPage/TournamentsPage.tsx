@@ -7,7 +7,11 @@ import { Header } from '../../components/Header/Header';
 import { LoadingState } from '../../components/LoadingState/LoadingState';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { Modal } from '../../components/Modal/Modal';
+import { CharacterCounter } from '../../components/CharacterCounter/CharacterCounter';
 import './TournamentsPage.css';
+
+const NAME_MAX_LENGTH = 255;
+const DESCRIPTION_MAX_LENGTH = 65535;
 
 export function TournamentsPage() {
     const navigate = useNavigate();
@@ -17,6 +21,9 @@ export function TournamentsPage() {
     const [newTournamentName, setNewTournamentName] = useState('');
     const [newTournamentDescription, setNewTournamentDescription] = useState('');
     const [error, setError] = useState('');
+
+    const nameOverLimit = newTournamentName.length > NAME_MAX_LENGTH;
+    const descriptionOverLimit = newTournamentDescription.length > DESCRIPTION_MAX_LENGTH;
 
     useEffect(() => {
         const init = async () => {
@@ -125,7 +132,7 @@ export function TournamentsPage() {
                                             <div className="event-info">
                                                 <h3 title={tournament.name}>{tournament.name}</h3>
                                                 {tournament.description && (
-                                                    <p className="event-description">{tournament.description}</p>
+                                                    <p className="event-description" title={tournament.description}>{tournament.description}</p>
                                                 )}
                                                 <div className="event-meta">
                                                     <span className="tournament-count">
@@ -156,9 +163,11 @@ export function TournamentsPage() {
                                 value={newTournamentName}
                                 onChange={e => setNewTournamentName(e.target.value)}
                                 placeholder="e.g., Summer Pickleball Championship 2026"
-                                maxLength={255}
+                                maxLength={NAME_MAX_LENGTH}
+                                className={nameOverLimit ? 'input-error' : ''}
                                 autoFocus
                             />
+                            <CharacterCounter current={newTournamentName.length} max={NAME_MAX_LENGTH} />
                         </div>
                         <div className="form-group">
                             <label htmlFor="tournamentDescription">Description (optional)</label>
@@ -168,7 +177,10 @@ export function TournamentsPage() {
                                 onChange={e => setNewTournamentDescription(e.target.value)}
                                 placeholder="Describe your tournament..."
                                 rows={3}
+                                maxLength={DESCRIPTION_MAX_LENGTH}
+                                className={descriptionOverLimit ? 'input-error' : ''}
                             />
+                            <CharacterCounter current={newTournamentDescription.length} max={DESCRIPTION_MAX_LENGTH} />
                         </div>
                         {error && <p className="error-message">{error}</p>}
                         <div className="modal-actions">
@@ -179,7 +191,11 @@ export function TournamentsPage() {
                             >
                                 Cancel
                             </button>
-                            <button type="submit" className="modal-btn-primary">
+                            <button
+                                type="submit"
+                                className="modal-btn-primary"
+                                disabled={!newTournamentName.trim() || nameOverLimit || descriptionOverLimit}
+                            >
                                 Create Tournament
                             </button>
                         </div>

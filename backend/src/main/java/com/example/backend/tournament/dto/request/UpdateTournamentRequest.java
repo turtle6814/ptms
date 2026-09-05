@@ -6,7 +6,7 @@ import java.time.LocalDate;
 
 @Data
 public class UpdateTournamentRequest {
-    @Size(max = 255, message = "Tournament name must be at most 255 characters")
+    @Size(min = 1, max = 255, message = "Tournament name must be between 1 and 255 characters")
     private String name;
     private String description;
     private LocalDate startDate;

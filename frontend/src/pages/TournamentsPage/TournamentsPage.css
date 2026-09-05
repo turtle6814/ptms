@@ -152,6 +152,11 @@
     color: #a99c88;
     font-size: 0.875rem;
     line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-clamp: 2;
 }
 
 .event-meta {
@@ -297,6 +302,11 @@
     color: #7c6c58;
 }
 
+.form-group input.input-error,
+.form-group textarea.input-error {
+    border-color: #dc2626;
+}
+
 .form-group textarea {
     resize: vertical;
     min-height: 80px;
@@ -348,6 +358,13 @@
 .modal-btn-primary:hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(47, 107, 82, 0.4);
+}
+
+.modal-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
 }
 
 /* Responsive */

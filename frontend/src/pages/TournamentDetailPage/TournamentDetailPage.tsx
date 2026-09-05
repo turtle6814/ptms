@@ -7,7 +7,11 @@ import { Header } from '../../components/Header/Header';
 import { LoadingState } from '../../components/LoadingState/LoadingState';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { getStatusLabel, getStatusColor } from '../../utils/eventStatus';
+import { CharacterCounter } from '../../components/CharacterCounter/CharacterCounter';
 import './TournamentDetailPage.css';
+
+const NAME_MAX_LENGTH = 255;
+const DESCRIPTION_MAX_LENGTH = 65535;
 
 export function TournamentDetailPage() {
     const { tournamentId } = useParams<{ tournamentId: string }>();
@@ -20,6 +24,9 @@ export function TournamentDetailPage() {
     const [editName, setEditName] = useState('');
     const [editDescription, setEditDescription] = useState('');
     const [editError, setEditError] = useState('');
+
+    const editNameOverLimit = editName.length > NAME_MAX_LENGTH;
+    const editDescriptionOverLimit = editDescription.length > DESCRIPTION_MAX_LENGTH;
 
     useEffect(() => {
         const init = async () => {
@@ -131,24 +138,31 @@ export function TournamentDetailPage() {
                                     type="text"
                                     value={editName}
                                     onChange={e => setEditName(e.target.value)}
-                                    className="edit-name-input"
+                                    className={`edit-name-input${editNameOverLimit ? ' input-error' : ''}`}
                                     placeholder="Tournament name"
-                                    maxLength={255}
+                                    maxLength={NAME_MAX_LENGTH}
                                     autoFocus
                                 />
+                                <CharacterCounter current={editName.length} max={NAME_MAX_LENGTH} />
                                 <textarea
                                     value={editDescription}
                                     onChange={e => setEditDescription(e.target.value)}
-                                    className="edit-description-input"
+                                    className={`edit-description-input${editDescriptionOverLimit ? ' input-error' : ''}`}
                                     placeholder="Description (optional)"
                                     rows={2}
+                                    maxLength={DESCRIPTION_MAX_LENGTH}
                                 />
+                                <CharacterCounter current={editDescription.length} max={DESCRIPTION_MAX_LENGTH} />
                                 {editError && <p className="error-message">{editError}</p>}
                                 <div className="edit-actions">
                                     <button className="btn-icon btn-cancel" onClick={() => { setIsEditing(false); setEditError(''); }}>
                                         <X size={18} />
                                     </button>
-                                    <button className="btn-icon btn-save" onClick={handleSaveEdit}>
+                                    <button
+                                        className="btn-icon btn-save"
+                                        onClick={handleSaveEdit}
+                                        disabled={!editName.trim() || editNameOverLimit || editDescriptionOverLimit}
+                                    >
                                         <Check size={18} />
                                     </button>
                                 </div>
@@ -156,7 +170,7 @@ export function TournamentDetailPage() {
                         ) : (
                             <>
                                 <h1 title={tournament.name}>{tournament.name}</h1>
-                                {tournament.description && <p className="event-description">{tournament.description}</p>}
+                                {tournament.description && <p className="event-description" title={tournament.description}>{tournament.description}</p>}
                                 <div className="event-meta">
                                     <span className="tournament-count">
                                         <Trophy size={16} />
