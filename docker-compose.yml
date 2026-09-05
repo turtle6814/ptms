@@ -17,6 +17,26 @@ services:
       timeout: 5s
       retries: 5
 
+  # Throwaway database for ./mvnw test. Opt-in via `--profile test`, so a plain
+  # `docker compose up` never starts it. The @SpringBootTest classes have no test profile and
+  # no rollback, so they must never point at the `db` service above. Credentials are fixed and
+  # local-only on purpose: this container holds no real data and is wiped by `compose down`.
+  db-test:
+    image: postgres:16-alpine
+    container_name: ptms-db-test
+    profiles: ["test"]
+    environment:
+      POSTGRES_DB: pickleball_tms_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pickleball_tms_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   backend:
     build: ./backend
     container_name: ptms-backend
