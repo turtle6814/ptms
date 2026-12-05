@@ -8,6 +8,8 @@ import './SignupPage.css';
 export function SignupPage() {
     const [username, setUsername] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
+    const [country, setCountry] = useState('');
+    const [city, setCity] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function SignupPage() {
 
         setIsLoading(true);
         try {
-            const result = await signup(username, phoneNumber, password);
+            const result = await signup(username, phoneNumber, password, { country, city });
             if (result.success) {
                 navigate('/');
             } else {
@@ -111,6 +113,33 @@ export function SignupPage() {
                                 autoComplete="tel"
                                 disabled={isLoading}
                             />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                            <div className="form-group">
+                                <label htmlFor="country">Country (optional)</label>
+                                <input
+                                    type="text"
+                                    id="country"
+                                    value={country}
+                                    onChange={(e) => setCountry(e.target.value)}
+                                    placeholder="e.g. Vietnam"
+                                    maxLength={100}
+                                    disabled={isLoading}
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label htmlFor="city">City (optional)</label>
+                                <input
+                                    type="text"
+                                    id="city"
+                                    value={city}
+                                    onChange={(e) => setCity(e.target.value)}
+                                    placeholder="e.g. Ho Chi Minh City"
+                                    maxLength={100}
+                                    disabled={isLoading}
+                                />
+                            </div>
                         </div>
 
                         <div className="form-group">

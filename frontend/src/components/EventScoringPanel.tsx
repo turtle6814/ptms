@@ -17,30 +17,42 @@ interface EventScoringPanelProps {
 }
 
 export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions }: EventScoringPanelProps) {
-    const [hasThirdPlaceMatch, setHasThirdPlaceMatch] = useState(false);
+    const [hasThirdPlaceMatch, setHasThirdPlaceMatch] = useState(Boolean(event.eliminationBracket?.thirdPlaceMatch));
+    const [actionError, setActionError] = useState<string | null>(null);
 
     useEventSubscription(event, onEventUpdate);
 
     const handleRefresh = async () => {
+        setActionError(null);
         const response = await getEventById(event.id);
         if (response.success) {
             onEventUpdate(response.data);
+        } else {
+            setActionError(response.error);
         }
     };
 
     const handleScoreUpdate = async (matchId: string, team1Score: number, team2Score: number) => {
-        const response = await updateMatchScore(event.id, { matchId, team1Score, team2Score });
+        setActionError(null);
+        const response = await updateMatchScore(event.id, matchId, { team1Score, team2Score });
         if (response.success) {
             onEventUpdate(response.data);
+        } else {
+            setActionError(response.error);
         }
     };
 
     const handleForfeit = async (matchId: string, winnerId: string, status: 'FORFEIT' | 'WALKOVER') => {
+        setActionError(null);
         const response = await recordForfeit(event.id, matchId, { winnerId, status });
         if (response.success) {
             onEventUpdate(response.data);
+        } else {
+            setActionError(response.error);
         }
     };
+
+    const highlightTop = event.format === 'ROUND_ROBIN_ONLY' ? 0 : (event.advancementPerPool || 2);
 
     return (
         <>
@@ -59,6 +71,8 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                 </div>
             </div>
 
+            {actionError && <p className="error-message" style={{ marginBottom: '1rem' }}>{actionError}</p>}
+
             <TournamentTabs
                 hasPoolPlay={event.pools.length > 0}
                 hasPlayoffs={!!event.eliminationBracket}
@@ -72,7 +86,7 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                                         <PoolStandings
                                             poolName={pool.name}
                                             standings={pool.standings}
-                                            highlightTop={2}
+                                            highlightTop={highlightTop}
                                             showQualifyBadge={false}
                                         />
 

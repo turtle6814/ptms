@@ -106,13 +106,12 @@ export function EventSetup() {
         setLoading(true);
 
         try {
-            const response = await createEvent({
-                name: eventName,
-                tournamentId,
+            const response = await createEvent(tournamentId, {
+                name: eventName.trim(),
                 format,
                 pools: pools.map(pool => ({
                     name: pool.name,
-                    teamNames: pool.teams.filter(t => t.trim())
+                    teamNames: pool.teams.map(t => t.trim()).filter(Boolean)
                 })),
                 advancementPerPool,
                 wildcardCount,

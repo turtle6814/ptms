@@ -1,8 +1,10 @@
 package com.example.backend.auth.service.impl;
 
-import com.example.backend.auth.dto.response.AuthResponse;
+import com.example.backend.admin.service.LocationResolver;
 import com.example.backend.auth.dto.request.LoginRequest;
 import com.example.backend.auth.dto.request.SignupRequest;
+import com.example.backend.auth.dto.request.UpdateProfileRequest;
+import com.example.backend.auth.dto.response.AuthResponse;
 import com.example.backend.auth.service.AuthService;
 import com.example.backend.exception.UnauthorizedException;
 import com.example.backend.exception.UserAlreadyExistsException;
@@ -19,11 +21,11 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -37,7 +39,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthResponse signup(SignupRequest request) {
+    public AuthResponse signup(SignupRequest request, LocationResolver.ResolvedLocation headerLocation) {
         String username = request.getUsername().trim();
         String phoneNumber = PhoneNumberNormalizer.normalize(request.getPhoneNumber());
 
@@ -46,10 +48,22 @@ public class AuthServiceImpl implements AuthService {
             throw new UserAlreadyExistsException("Username or phone number is already registered");
         }
 
+        String country = normalizeOptional(request.getCountry());
+        String city = normalizeOptional(request.getCity());
+        if (country == null && headerLocation != null) {
+            country = headerLocation.country();
+            if (city == null) {
+                city = headerLocation.city();
+            }
+        }
+
         User user = new User();
         user.setUsername(username);
         user.setPhoneNumber(phoneNumber);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setCountry(country);
+        user.setCity(city);
+        user.setLastActiveAt(LocalDateTime.now());
 
         try {
             userRepository.saveAndFlush(user);
@@ -61,29 +75,51 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public AuthResponse login(LoginRequest request) {
+    @Transactional
+    public AuthResponse login(LoginRequest request, LocationResolver.ResolvedLocation headerLocation) {
         String phoneNumber = PhoneNumberNormalizer.normalize(request.getPhoneNumber());
 
         // Phone-number lookup first because AuthenticationManager authenticates by username
         User user = userRepository.findByPhoneNumber(phoneNumber)
                 .orElseThrow(() -> new BadCredentialsException("Invalid phone number or password"));
 
-        return authenticate(user, request.getPassword());
+        AuthResponse response = authenticate(user, request.getPassword());
+
+        user.setLastActiveAt(LocalDateTime.now());
+        if (user.getCountry() == null && headerLocation != null) {
+            user.setCountry(headerLocation.country());
+            if (user.getCity() == null) {
+                user.setCity(headerLocation.city());
+            }
+        }
+        userRepository.save(user);
+        response.setUser(userMapper.toResponse(user));
+
+        return response;
     }
 
     @Override
-    public UserResponse getCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    @Transactional(readOnly = true)
+    public UserResponse getCurrentUser(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UnauthorizedException("User not found"));
+        return userMapper.toResponse(user);
+    }
 
-        if (authentication == null || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof UserDetails userDetails)) {
-            throw new UnauthorizedException("Invalid authentication");
-        }
-
-        User user = userRepository.findByUsername(userDetails.getUsername())
+    @Override
+    @Transactional
+    public UserResponse updateProfile(UpdateProfileRequest request, String username) {
+        User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UnauthorizedException("User not found"));
 
-        return userMapper.toResponse(user);
+        if (request.getCountry() != null) {
+            user.setCountry(normalizeOptional(request.getCountry()));
+        }
+        if (request.getCity() != null) {
+            user.setCity(normalizeOptional(request.getCity()));
+        }
+        user.setLastActiveAt(LocalDateTime.now());
+        return userMapper.toResponse(userRepository.save(user));
     }
 
     private AuthResponse authenticate(User user, String rawPassword) {
@@ -101,5 +137,13 @@ public class AuthServiceImpl implements AuthService {
         } catch (AuthenticationException ex) {
             throw new BadCredentialsException("Invalid phone number or password");
         }
+    }
+
+    private String normalizeOptional(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

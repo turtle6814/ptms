@@ -20,4 +20,10 @@ public class SignupRequest {
     @NotBlank(message = "Password is required")
     @Size(min = 6, max = 100, message = "Password must be between 6 and 100 characters")
     private String password;
+
+    @Size(max = 100, message = "Country must be at most 100 characters")
+    private String country;
+
+    @Size(max = 100, message = "City must be at most 100 characters")
+    private String city;
 }

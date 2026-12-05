@@ -87,7 +87,7 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
 
     // Calculate seed positions (1-based) for Berger Table display
     const getMatchOrder = () => {
-        if (!poolTeamIds) return null;
+        if (!poolTeamIds || !match.team1Id || !match.team2Id) return null;
         const seed1 = poolTeamIds.indexOf(match.team1Id) + 1;
         const seed2 = poolTeamIds.indexOf(match.team2Id) + 1;
         if (seed1 > 0 && seed2 > 0) {
@@ -120,7 +120,7 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
             </div>
 
             <div className="teams-container">
-                <div className={`team-row ${match.winnerId === match.team1Id ? 'winner' : ''}`}>
+                <div className={`team-row ${match.winnerId && match.winnerId === match.team1Id ? 'winner' : ''}`}>
                     <span className="team-name">{team1Name}</span>
                     {isEditing ? (
                         <input
@@ -140,7 +140,7 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
 
                 <div className="vs-divider">VS</div>
 
-                <div className={`team-row ${match.winnerId === match.team2Id ? 'winner' : ''}`}>
+                <div className={`team-row ${match.winnerId && match.winnerId === match.team2Id ? 'winner' : ''}`}>
                     <span className="team-name">{team2Name}</span>
                     {isEditing ? (
                         <input
@@ -178,10 +178,18 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
                         <option value="FORFEIT">Forfeit</option>
                         <option value="WALKOVER">Walkover</option>
                     </select>
-                    <button className="save-btn" onClick={() => handleForfeit(match.team1Id, forfeitStatus)}>
+                    <button
+                        className="save-btn"
+                        disabled={!match.team1Id}
+                        onClick={() => match.team1Id && handleForfeit(match.team1Id, forfeitStatus)}
+                    >
                         {team1Name} wins
                     </button>
-                    <button className="save-btn" onClick={() => handleForfeit(match.team2Id, forfeitStatus)}>
+                    <button
+                        className="save-btn"
+                        disabled={!match.team2Id}
+                        onClick={() => match.team2Id && handleForfeit(match.team2Id, forfeitStatus)}
+                    >
                         {team2Name} wins
                     </button>
                     <button className="cancel-btn" onClick={() => setIsForfeiting(false)}>

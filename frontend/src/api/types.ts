@@ -1,7 +1,18 @@
 // ================================
 // Tournament Manager - Type Definitions
-// Strictly matching OpenAPI Config
+// Mirrors backend DTOs
 // ================================
+
+// ----------------------------------------------------------
+// Shared Pagination Envelope
+// ----------------------------------------------------------
+export interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
 
 // ----------------------------------------------------------
 // User & Auth Schemas
@@ -13,11 +24,19 @@ export interface User {
   username: string;
   phoneNumber: string;
   role: Role;
+  country?: string | null;
+  city?: string | null;
+  lastActiveAt?: string | null; // date-time
   createdAt: string; // date-time
 }
 
 export interface UpdateRoleRequest {
   role: Role;
+}
+
+export interface UpdateProfileRequest {
+  country?: string;
+  city?: string;
 }
 
 export interface EventReferee {
@@ -37,6 +56,8 @@ export interface SignupRequest {
   username: string;
   phoneNumber: string;
   password: string;
+  country?: string;
+  city?: string;
 }
 
 export interface AuthResponse {
@@ -78,7 +99,8 @@ export interface UpdateTournamentRequest {
 export interface Team {
   id: string; // uuid
   name: string;
-  createdAt: string; // date-time
+  eventId?: string; // uuid
+  createdAt?: string | null; // date-time
 }
 
 export interface ScoreRules {
@@ -93,8 +115,8 @@ export interface Match {
   poolId?: string | null; // uuid
   bracketRound?: number | null;
   bracketPosition?: number | null;
-  team1Id: string; // uuid
-  team2Id: string; // uuid
+  team1Id: string | null; // uuid
+  team2Id: string | null; // uuid
   team1Score?: number | null;
   team2Score?: number | null;
   winnerId?: string | null; // uuid
@@ -145,11 +167,30 @@ export interface EliminationBracket {
 
 export type EventFormat = 'POOL_TO_ELIMINATION' | 'ROUND_ROBIN_ONLY' | 'POOL_TO_SERIES_AB' | 'POOL_TO_DOUBLE_ELIMINATION';
 
+export type EventStatus = 'SETUP' | 'POOL_PLAY' | 'ELIMINATION' | 'COMPLETED';
+
+export interface EventSummary {
+  id: string; // uuid
+  tournamentId: string; // uuid
+  tournamentName?: string | null;
+  name: string;
+  status: EventStatus;
+  format: EventFormat;
+  advancementPerPool: number;
+  wildcardCount: number;
+  poolCount: number;
+  teamCount: number;
+  matchCount: number;
+  completedMatchCount: number;
+  createdAt: string; // date-time
+  updatedAt: string; // date-time
+}
+
 export interface Event {
   id: string; // uuid
-  tournamentId: string; // uuid — required
+  tournamentId: string; // uuid
   name: string;
-  status: 'SETUP' | 'POOL_PLAY' | 'ELIMINATION' | 'COMPLETED';
+  status: EventStatus;
   format: EventFormat;
   advancementPerPool: number;
   wildcardCount: number;
@@ -167,7 +208,6 @@ export interface PoolConfig {
 
 export interface CreateEventRequest {
   name: string;
-  tournamentId: string; // required
   pools: PoolConfig[];
   format?: EventFormat;
   advancementPerPool?: number;
@@ -176,8 +216,11 @@ export interface CreateEventRequest {
   playoffStageRules?: ScoreRules;
 }
 
+export interface UpdateEventRequest {
+  name?: string;
+}
+
 export interface ScoreUpdateRequest {
-  matchId: string; // uuid
   team1Score: number;
   team2Score: number;
 }
@@ -185,6 +228,94 @@ export interface ScoreUpdateRequest {
 export interface ForfeitRequest {
   winnerId: string; // uuid
   status: 'FORFEIT' | 'WALKOVER';
+}
+
+// ----------------------------------------------------------
+// Organizer Dashboard Schemas
+// ----------------------------------------------------------
+export interface TournamentWithEvents {
+  tournament: Tournament;
+  events: EventSummary[];
+}
+
+export interface OrganizerDashboard {
+  totalTournaments: number;
+  totalEvents: number;
+  activeEvents: number;
+  completedEvents: number;
+  totalTeams: number;
+  totalMatches: number;
+  completedMatches: number;
+  assignedRefereesCount: number;
+  tournaments: TournamentWithEvents[];
+}
+
+// ----------------------------------------------------------
+// Admin Analytics Schemas
+// ----------------------------------------------------------
+export interface DailyMetric {
+  date: string; // yyyy-MM-dd
+  requests: number;
+  errors: number;
+  avgLatencyMs: number;
+  uniqueActiveUsers: number;
+}
+
+export interface AdminAnalyticsOverview {
+  windowDays: number;
+  totalUsers: number;
+  newUsersInPeriod: number;
+  activeUsers24h: number;
+  activeUsers7d: number;
+  activeUsers30d: number;
+  usersByRole: Record<string, number>;
+  totalTournaments: number;
+  totalEvents: number;
+  activeEvents: number;
+  completedEvents: number;
+  totalMatches: number;
+  completedMatches: number;
+  activeWebSocketConnections: number;
+  totalRequests: number;
+  clientErrors4xx: number;
+  serverErrors5xx: number;
+  errorRatePercent: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  requestsPerDay: DailyMetric[];
+}
+
+export interface CountryLocationBreakdown {
+  country: string;
+  userCount: number;
+  requestCount: number;
+  sharePercent: number;
+}
+
+export interface CityLocationBreakdown {
+  country: string;
+  city: string;
+  userCount: number;
+  requestCount: number;
+}
+
+export interface LocationAnalytics {
+  windowDays: number;
+  totalRequests: number;
+  byCountry: CountryLocationBreakdown[];
+  byCity: CityLocationBreakdown[];
+  locationSourceBreakdown: Record<string, number>;
+}
+
+export interface EndpointPerformance {
+  method: string;
+  pathPattern: string;
+  requestCount: number;
+  errorCount: number;
+  errorRatePercent: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  maxLatencyMs: number;
 }
 
 // ----------------------------------------------------------

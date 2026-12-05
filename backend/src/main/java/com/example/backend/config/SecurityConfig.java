@@ -1,5 +1,7 @@
 package com.example.backend.config;
 
+import com.example.backend.admin.filter.RequestMetricsFilter;
+import com.example.backend.admin.service.RequestMetricRecorder;
 import com.example.backend.security.AuthTokenFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,7 @@ public class SecurityConfig {
 
     private final UserDetailsService userDetailsService;
     private final AuthTokenFilter authTokenFilter;
+    private final RequestMetricRecorder requestMetricRecorder;
 
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
@@ -54,35 +57,51 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .exceptionHandling(exception -> exception.authenticationEntryPoint(
-                        (request, response, authException) -> {
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint((request, response, authException) -> {
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.setStatus(401);
                             Map<String, Object> body = Map.of(
                                     "success", false,
                                     "error", "Unauthorized: Please log in to access this resource");
                             new ObjectMapper().writeValue(response.getOutputStream(), body);
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setStatus(403);
+                            Map<String, Object> body = Map.of(
+                                    "success", false,
+                                    "error", "Forbidden: You do not have permission to access this resource");
+                            new ObjectMapper().writeValue(response.getOutputStream(), body);
                         }))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/api/v1/auth/**").permitAll()
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/signup").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/ws/**").permitAll() // WebSocket STOMP endpoint
                         // Public read-only API access for viewers (no login required)
-                        // Only specific event/tournament GETs are public, NOT the list endpoint
+                        // Only specific event/tournament/match GETs are public, NOT list endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/tournaments/{id}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/tournaments/{id}/events").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/events/{id}").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/events/{eventId}/matches/{matchId}").permitAll()
+                        // Role-scoped API namespaces
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/organizer/**").hasAnyRole("ORGANIZER", "ADMIN")
+                        .requestMatchers("/api/v1/referee/**").hasAnyRole("REFEREE", "ADMIN")
                         // Static resources & SPA routes (for single-container deployment)
                         .requestMatchers("/", "/index.html", "/favicon.ico").permitAll()
                         .requestMatchers("/assets/**", "/*.js", "/*.css", "/*.png", "/*.svg", "/*.ico").permitAll()
-                        .requestMatchers("/login", "/signup", "/admin", "/admin/**", "/setup", "/setup/**",
-                                "/tournaments", "/tournaments/**", "/view/**", "/referee", "/referee/**")
+                        .requestMatchers("/login", "/signup", "/admin", "/admin/**", "/organizer", "/organizer/**",
+                                "/setup", "/setup/**", "/tournaments", "/tournaments/**", "/view/**",
+                                "/referee", "/referee/**")
                         .permitAll()
                         .anyRequest().authenticated());
 
         http.authenticationProvider(authenticationProvider());
 
         http.addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class);
+        http.addFilterAfter(new RequestMetricsFilter(requestMetricRecorder), AuthTokenFilter.class);
 
         return http.build();
     }

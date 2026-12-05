@@ -20,6 +20,8 @@ class SpaForwardingControllerTest {
             "/signup",
             "/admin",
             "/admin/users",
+            "/organizer",
+            "/organizer/details",
             "/setup",
             "/tournaments",
             "/tournaments/123e4567-e89b-12d3-a456-426614174000",

@@ -13,6 +13,8 @@ public class EventResponse {
     private String name;
     private String status;
     private String format;
+    private int advancementPerPool;
+    private int wildcardCount;
     private List<TeamResponse> teams = new ArrayList<>();
     private List<PoolResponse> pools = new ArrayList<>();
     private EliminationBracketResponse eliminationBracket;

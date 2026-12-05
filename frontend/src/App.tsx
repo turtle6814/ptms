@@ -3,7 +3,8 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage/LandingPage';
 import { EventSetup } from './pages/EventSetup/EventSetup';
-import { AdminDashboard } from './pages/AdminDashboard/AdminDashboard';
+import { OrganizerDashboard } from './pages/OrganizerDashboard/OrganizerDashboard';
+import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage/AdminAnalyticsPage';
 import { RefereeDashboard } from './pages/RefereeDashboard/RefereeDashboard';
 import { UserManagementPage } from './pages/UserManagementPage/UserManagementPage';
 import { TournamentViewerPage } from './pages/TournamentViewerPage/TournamentViewerPage';
@@ -18,17 +19,29 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          {/* Public landing page - redirects to admin if logged in */}
+          {/* Public landing page - redirects to role home if logged in */}
           <Route path="/" element={<LandingPage />} />
 
           {/* Auth routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
 
-          {/* Organizer/admin routes */}
+          {/* Admin-only routes */}
           <Route path="/admin" element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminAnalyticsPage />
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/users" element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <UserManagementPage />
+            </ProtectedRoute>
+          } />
+
+          {/* Organizer/admin routes */}
+          <Route path="/organizer" element={
             <ProtectedRoute allowedRoles={['ORGANIZER', 'ADMIN']}>
-              <AdminDashboard />
+              <OrganizerDashboard />
             </ProtectedRoute>
           } />
           <Route path="/setup" element={
@@ -53,13 +66,6 @@ function App() {
           <Route path="/referee" element={
             <ProtectedRoute allowedRoles={['REFEREE', 'ADMIN']}>
               <RefereeDashboard />
-            </ProtectedRoute>
-          } />
-
-          {/* Admin-only routes */}
-          <Route path="/admin/users" element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <UserManagementPage />
             </ProtectedRoute>
           } />
 

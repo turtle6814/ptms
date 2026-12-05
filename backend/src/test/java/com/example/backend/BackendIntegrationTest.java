@@ -99,10 +99,9 @@ class BackendIntegrationTest {
 
         CreateEventRequest request = new CreateEventRequest();
         request.setName("Test Event");
-        request.setTournamentId(tournamentId);
         request.setPools(Collections.singletonList(poolA));
 
-        MvcResult result = mockMvc.perform(post("/api/v1/events")
+        MvcResult result = mockMvc.perform(post("/api/v1/tournaments/" + tournamentId + "/events")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
@@ -121,7 +120,7 @@ class BackendIntegrationTest {
         mockMvc.perform(get("/api/v1/tournaments")
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isArray());
+                .andExpect(jsonPath("$.data.content").isArray());
     }
 
     @Test
@@ -162,11 +161,10 @@ class BackendIntegrationTest {
 
         CreateEventRequest request = new CreateEventRequest();
         request.setName("Round Robin Only Event");
-        request.setTournamentId(tournamentId);
         request.setPools(Collections.singletonList(poolA));
         request.setFormat(com.example.backend.enums.EventFormat.ROUND_ROBIN_ONLY);
 
-        mockMvc.perform(post("/api/v1/events")
+        mockMvc.perform(post("/api/v1/tournaments/" + tournamentId + "/events")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
@@ -202,10 +200,9 @@ class BackendIntegrationTest {
 
         CreateEventRequest request = new CreateEventRequest();
         request.setName("Duplicate Team Name Event");
-        request.setTournamentId(tournamentId);
         request.setPools(List.of(poolA, poolB));
 
-        mockMvc.perform(post("/api/v1/events")
+        mockMvc.perform(post("/api/v1/tournaments/" + tournamentId + "/events")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))

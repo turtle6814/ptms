@@ -83,11 +83,10 @@ class BracketAdvancementTest {
             int advancementPerPool) throws Exception {
         CreateEventRequest request = new CreateEventRequest();
         request.setName(name);
-        request.setTournamentId(tournamentId);
         request.setPools(pools);
         request.setAdvancementPerPool(advancementPerPool);
 
-        MvcResult result = mockMvc.perform(post("/api/v1/events")
+        MvcResult result = mockMvc.perform(post("/api/v1/tournaments/" + tournamentId + "/events")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
@@ -101,12 +100,11 @@ class BracketAdvancementTest {
             int advancementPerPool, int wildcardCount) throws Exception {
         CreateEventRequest request = new CreateEventRequest();
         request.setName(name);
-        request.setTournamentId(tournamentId);
         request.setPools(pools);
         request.setAdvancementPerPool(advancementPerPool);
         request.setWildcardCount(wildcardCount);
 
-        MvcResult result = mockMvc.perform(post("/api/v1/events")
+        MvcResult result = mockMvc.perform(post("/api/v1/tournaments/" + tournamentId + "/events")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
@@ -120,12 +118,11 @@ class BracketAdvancementTest {
             int advancementPerPool, EventFormat format) throws Exception {
         CreateEventRequest request = new CreateEventRequest();
         request.setName(name);
-        request.setTournamentId(tournamentId);
         request.setPools(pools);
         request.setAdvancementPerPool(advancementPerPool);
         request.setFormat(format);
 
-        MvcResult result = mockMvc.perform(post("/api/v1/events")
+        MvcResult result = mockMvc.perform(post("/api/v1/tournaments/" + tournamentId + "/events")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))

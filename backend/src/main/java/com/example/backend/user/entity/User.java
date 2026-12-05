@@ -35,6 +35,15 @@ public class User {
     @Column(nullable = false)
     private Role role = Role.USER;
 
+    @Column(length = 100)
+    private String country;
+
+    @Column(length = 100)
+    private String city;
+
+    @Column(name = "last_active_at")
+    private LocalDateTime lastActiveAt;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

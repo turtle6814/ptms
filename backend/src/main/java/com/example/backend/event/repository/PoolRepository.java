@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface PoolRepository extends JpaRepository<Pool, UUID> {
     List<Pool> findByEventId(UUID eventId);
+
+    long countByEventId(UUID eventId);
 }

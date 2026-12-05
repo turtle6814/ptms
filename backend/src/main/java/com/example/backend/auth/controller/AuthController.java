@@ -1,8 +1,10 @@
 package com.example.backend.auth.controller;
 
-import com.example.backend.auth.dto.response.AuthResponse;
+import com.example.backend.admin.service.LocationResolver;
 import com.example.backend.auth.dto.request.LoginRequest;
 import com.example.backend.auth.dto.request.SignupRequest;
+import com.example.backend.auth.dto.request.UpdateProfileRequest;
+import com.example.backend.auth.dto.response.AuthResponse;
 import com.example.backend.auth.service.AuthService;
 import com.example.backend.dto.ApiResponse;
 import com.example.backend.security.RateLimiter;
@@ -12,6 +14,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -22,25 +25,32 @@ public class AuthController {
     private final AuthService authService;
     private final RateLimiter rateLimiter;
 
-    @PostMapping(value = {"/signup", "/register"})
+    @PostMapping("/signup")
     public ResponseEntity<ApiResponse<AuthResponse>> signup(@Valid @RequestBody SignupRequest request,
             HttpServletRequest httpRequest) {
         rateLimiter.allowOrThrow(httpRequest.getRemoteAddr());
-        AuthResponse response = authService.signup(request);
+        AuthResponse response = authService.signup(request, LocationResolver.resolveFromHeaders(httpRequest));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
 
-    @PostMapping(value = {"/signin", "/login"})
+    @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest) {
         rateLimiter.allowOrThrow(httpRequest.getRemoteAddr());
-        AuthResponse response = authService.login(request);
+        AuthResponse response = authService.login(request, LocationResolver.resolveFromHeaders(httpRequest));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<UserResponse>> getCurrentUser() {
-        UserResponse user = authService.getCurrentUser();
+    public ResponseEntity<ApiResponse<UserResponse>> getCurrentUser(Authentication authentication) {
+        UserResponse user = authService.getCurrentUser(authentication.getName());
+        return ResponseEntity.ok(ApiResponse.success(user));
+    }
+
+    @PatchMapping("/me")
+    public ResponseEntity<ApiResponse<UserResponse>> updateProfile(@Valid @RequestBody UpdateProfileRequest request,
+            Authentication authentication) {
+        UserResponse user = authService.updateProfile(request, authentication.getName());
         return ResponseEntity.ok(ApiResponse.success(user));
     }
 }

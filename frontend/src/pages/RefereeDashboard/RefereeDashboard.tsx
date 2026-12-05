@@ -3,15 +3,16 @@ import { Header } from '../../components/Header/Header';
 import { LoadingState } from '../../components/LoadingState/LoadingState';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { EventScoringPanel } from '../../components/EventScoringPanel';
-import { getMyAssignedEvents } from '../../api';
-import { Event } from '../../api/types';
+import { getEventById, getMyAssignedEvents } from '../../api';
+import { Event, EventSummary } from '../../api/types';
 import { getStatusLabel, getStatusColor } from '../../utils/eventStatus';
-import '../AdminDashboard/AdminDashboard.css';
+import '../OrganizerDashboard/OrganizerDashboard.css';
 
 export function RefereeDashboard() {
-    const [events, setEvents] = useState<Event[]>([]);
+    const [events, setEvents] = useState<EventSummary[]>([]);
     const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
     const [loading, setLoading] = useState(true);
+    const [loadingEvent, setLoadingEvent] = useState(false);
 
     useEffect(() => {
         const init = async () => {
@@ -24,9 +25,20 @@ export function RefereeDashboard() {
         init();
     }, []);
 
+    const handleSelectEvent = async (summary: EventSummary) => {
+        setLoadingEvent(true);
+        const response = await getEventById(summary.id);
+        if (response.success) {
+            setSelectedEvent(response.data);
+        }
+        setLoadingEvent(false);
+    };
+
     const handleEventUpdate = (updated: Event) => {
         setSelectedEvent(updated);
-        setEvents(prev => prev.map(e => e.id === updated.id ? updated : e));
+        setEvents(prev => prev.map(e =>
+            e.id === updated.id ? { ...e, name: updated.name, status: updated.status } : e
+        ));
     };
 
     if (loading) {
@@ -64,7 +76,7 @@ export function RefereeDashboard() {
                                 >
                                     <button
                                         className="tournament-select-btn"
-                                        onClick={() => setSelectedEvent(event)}
+                                        onClick={() => handleSelectEvent(event)}
                                     >
                                         <span className="tournament-name">{event.name}</span>
                                         <span className={`tournament-status ${getStatusColor(event.status)}`}>
@@ -78,7 +90,9 @@ export function RefereeDashboard() {
                 </aside>
 
                 <div className="tournament-detail">
-                    {!selectedEvent ? (
+                    {loadingEvent ? (
+                        <LoadingState message="Loading event details..." />
+                    ) : !selectedEvent ? (
                         <EmptyState
                             className="empty-state--fill"
                             title="Select an event"
@@ -86,6 +100,7 @@ export function RefereeDashboard() {
                         />
                     ) : (
                         <EventScoringPanel
+                            key={selectedEvent.id}
                             event={selectedEvent}
                             canEdit={true}
                             onEventUpdate={handleEventUpdate}

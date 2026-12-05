@@ -7,6 +7,7 @@ import com.example.backend.enums.EventFormat;
 import com.example.backend.enums.EventStatus;
 import com.example.backend.enums.MatchStatus;
 import com.example.backend.enums.MatchType;
+import com.example.backend.enums.Role;
 import com.example.backend.event.dto.response.PoolStandingResponse;
 import com.example.backend.event.entity.Event;
 import com.example.backend.event.entity.Pool;
@@ -16,6 +17,7 @@ import com.example.backend.event.repository.EventRefereeRepository;
 import com.example.backend.event.repository.EventRepository;
 import com.example.backend.event.repository.PoolRepository;
 import com.example.backend.exception.ForbiddenException;
+import com.example.backend.exception.NotFoundException;
 import com.example.backend.exception.ValidationException;
 import com.example.backend.match.dto.request.ForfeitRequest;
 import com.example.backend.match.dto.response.MatchResponse;
@@ -47,6 +49,7 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
     private final EventRepository eventRepository;
     private final BracketSlotSourceRepository bracketSlotSourceRepository;
     private final EventRefereeRepository eventRefereeRepository;
+    private final UserRepository userRepository;
     private final MatchMapper matchMapper;
 
     public MatchServiceImpl(MatchRepository matchRepository, PoolRepository poolRepository,
@@ -59,16 +62,30 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         this.eventRepository = eventRepository;
         this.bracketSlotSourceRepository = bracketSlotSourceRepository;
         this.eventRefereeRepository = eventRefereeRepository;
+        this.userRepository = userRepository;
         this.matchMapper = matchMapper;
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public MatchResponse getMatchById(UUID eventId, UUID matchId) {
+        Match match = findMatchInEvent(eventId, matchId);
+        return matchMapper.toResponse(match);
+    }
+
+    @Override
     @Transactional
-    public MatchResponse updateScore(UUID matchId, ScoreUpdateRequest request, String username) {
-        Match match = findByIdOrThrow(matchId);
+    public MatchResponse updateScore(UUID eventId, UUID matchId, ScoreUpdateRequest request, String username) {
+        Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
 
+        if (match.getStatus() == MatchStatus.SKIPPED) {
+            throw new ValidationException("Cannot score a skipped match");
+        }
+        if (match.getTeam1() == null || match.getTeam2() == null) {
+            throw new ValidationException("Cannot record a score before both teams are set");
+        }
         if (request.getTeam1Score() == null || request.getTeam2Score() == null) {
             throw new ValidationException("Both scores are required");
         }
@@ -87,13 +104,22 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
 
     @Override
     @Transactional
-    public MatchResponse updateRules(UUID matchId, ScoreRules request, String username) {
-        Match match = findByIdOrThrow(matchId);
+    public MatchResponse updateRules(UUID eventId, UUID matchId, ScoreRules request, String username) {
+        Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
 
         if (match.getStatus().isFinished()) {
             throw new ValidationException("Cannot change scoring rules after a match has a result");
+        }
+
+        int nextTarget = request.getTargetScore() != null ? request.getTargetScore() : match.getTargetScore();
+        int nextCap = request.getScoreCap() != null ? request.getScoreCap() : match.getScoreCap();
+        if (nextTarget < 1) {
+            throw new ValidationException("Target score must be at least 1");
+        }
+        if (nextCap < nextTarget) {
+            throw new ValidationException("Score cap must be greater than or equal to target score");
         }
 
         if (request.getTargetScore() != null) {
@@ -112,11 +138,14 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
 
     @Override
     @Transactional
-    public MatchResponse recordForfeit(UUID matchId, ForfeitRequest request, String username) {
-        Match match = findByIdOrThrow(matchId);
+    public MatchResponse recordForfeit(UUID eventId, UUID matchId, ForfeitRequest request, String username) {
+        Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
 
+        if (match.getStatus() == MatchStatus.SKIPPED) {
+            throw new ValidationException("Cannot record a forfeit on a skipped match");
+        }
         if (match.getTeam1() == null || match.getTeam2() == null) {
             throw new ValidationException("Cannot record a forfeit before both teams are set");
         }
@@ -142,6 +171,14 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         advanceTournamentState(match);
 
         return matchMapper.toResponse(match);
+    }
+
+    private Match findMatchInEvent(UUID eventId, UUID matchId) {
+        Match match = findByIdOrThrow(matchId);
+        if (match.getEvent() == null || !match.getEvent().getId().equals(eventId)) {
+            throw new NotFoundException("Match not found in this event");
+        }
+        return match;
     }
 
     private void advanceTournamentState(Match match) {
@@ -172,7 +209,10 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         if (isOwner) {
             return;
         }
-        boolean isAssignedReferee = eventRefereeRepository
+        boolean hasRefereeRole = userRepository.findByUsername(username)
+                .map(user -> user.getRole() == Role.REFEREE)
+                .orElse(false);
+        boolean isAssignedReferee = hasRefereeRole && eventRefereeRepository
                 .existsByEventIdAndRefereeUsername(match.getEvent().getId(), username);
         if (!isAssignedReferee) {
             throw new ForbiddenException("You do not have permission to update this match");

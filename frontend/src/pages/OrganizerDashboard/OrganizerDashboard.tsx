@@ -9,23 +9,21 @@ import { EventScoringPanel } from '../../components/EventScoringPanel';
 import { RefereeAssignmentModal } from '../../components/RefereeAssignmentModal/RefereeAssignmentModal';
 import {
     getEventById,
-    getAllEvents,
-    getAllTournaments,
+    getOrganizerDashboard,
 } from '../../api';
-import { Event, Tournament } from '../../api/types';
+import { Event, OrganizerDashboard as OrganizerDashboardData } from '../../api/types';
 import { getStatusLabel, getStatusColor } from '../../utils/eventStatus';
 import { useAuth } from '../../context/useAuth';
-import { Share2, Users, ChevronDown, Calendar } from 'lucide-react';
-import './AdminDashboard.css';
+import { Share2, Users, ChevronDown, Calendar, Trophy, Activity, CheckCircle2 } from 'lucide-react';
+import './OrganizerDashboard.css';
 
-export function AdminDashboard() {
+export function OrganizerDashboard() {
     const { user } = useAuth();
     const canEdit = user?.role === 'ADMIN' || user?.role === 'ORGANIZER';
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const eventId = searchParams.get('id');
 
-    const [events, setEvents] = useState<Event[]>([]);
-    const [tournaments, setTournaments] = useState<Tournament[]>([]);
+    const [dashboard, setDashboard] = useState<OrganizerDashboardData | null>(null);
     const [expandedTournaments, setExpandedTournaments] = useState<Set<string>>(new Set());
     const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
     const [shareTournamentId, setShareTournamentId] = useState<string | null>(null);
@@ -33,17 +31,13 @@ export function AdminDashboard() {
     const [showRefereeModal, setShowRefereeModal] = useState(false);
     const [loading, setLoading] = useState(true);
 
-    const loadSidebarData = useCallback(async () => {
-        const [eventsRes, tournamentsRes] = await Promise.all([
-            getAllEvents(),
-            getAllTournaments()
-        ]);
-        if (eventsRes.success && eventsRes.data) {
-            setEvents(eventsRes.data);
+    const loadDashboard = useCallback(async () => {
+        const res = await getOrganizerDashboard();
+        if (res.success && res.data) {
+            setDashboard(res.data);
+            return res.data;
         }
-        if (tournamentsRes.success && tournamentsRes.data) {
-            setTournaments(tournamentsRes.data);
-        }
+        return null;
     }, []);
 
     const loadSelectedEvent = useCallback(async (id: string) => {
@@ -54,25 +48,50 @@ export function AdminDashboard() {
     }, []);
 
     useEffect(() => {
+        let cancelled = false;
         const init = async () => {
             setLoading(true);
-            await loadSidebarData();
+            const data = await loadDashboard();
+            if (cancelled) return;
             if (eventId) {
                 await loadSelectedEvent(eventId);
+                if (data) {
+                    const parent = data.tournaments.find(item => item.events.some(e => e.id === eventId));
+                    if (parent) {
+                        setExpandedTournaments(prev => new Set(prev).add(parent.tournament.id));
+                    }
+                }
+            } else {
+                setSelectedEvent(null);
             }
-            setLoading(false);
+            if (!cancelled) {
+                setLoading(false);
+            }
         };
         init();
-    }, [eventId, loadSidebarData, loadSelectedEvent]);
+        return () => {
+            cancelled = true;
+        };
+    }, [eventId, loadDashboard, loadSelectedEvent]);
 
     const handleEventUpdate = (updated: Event) => {
         setSelectedEvent(updated);
-        setEvents(prev => prev.map(e => e.id === updated.id ? updated : e));
+        setDashboard(prev => {
+            if (!prev) return prev;
+            return {
+                ...prev,
+                tournaments: prev.tournaments.map(group => ({
+                    ...group,
+                    events: group.events.map(e =>
+                        e.id === updated.id ? { ...e, name: updated.name, status: updated.status } : e
+                    ),
+                })),
+            };
+        });
     };
 
-    const handleSelectEvent = async (id: string) => {
-        await loadSelectedEvent(id);
-        window.history.replaceState({}, '', `/admin?id=${id}`);
+    const handleSelectEvent = (id: string) => {
+        setSearchParams({ id });
     };
 
     const toggleTournamentExpand = (tournamentId: string) => {
@@ -87,16 +106,14 @@ export function AdminDashboard() {
         });
     };
 
-    const getEventsForTournament = (tournamentId: string) => {
-        return events.filter(e => e.tournamentId === tournamentId);
-    };
+    const tournamentGroups = dashboard?.tournaments ?? [];
 
     if (loading) {
         return (
             <div className="admin-page">
                 <Header />
                 <main className="admin-content">
-                    <LoadingState message="Loading tournaments..." />
+                    <LoadingState message="Loading organizer workspace..." />
                 </main>
             </div>
         );
@@ -110,12 +127,12 @@ export function AdminDashboard() {
                 <aside className="tournaments-sidebar">
                     <div className="sidebar-header">
                         <h2>Tournaments</h2>
-                        <Link to="/tournaments" className="manage-events-btn">
+                        <Link to="/tournaments" className="manage-events-btn" title="Manage tournaments">
                             <Calendar size={16} />
                         </Link>
                     </div>
 
-                    {tournaments.length === 0 ? (
+                    {tournamentGroups.length === 0 ? (
                         <EmptyState
                             className="empty-state--compact"
                             description="No tournaments yet"
@@ -125,7 +142,7 @@ export function AdminDashboard() {
                         />
                     ) : (
                         <ul className="event-list">
-                            {tournaments.map(tournament => (
+                            {tournamentGroups.map(({ tournament, events }) => (
                                 <li key={tournament.id} className="event-item">
                                     <button
                                         className={`event-header-btn ${expandedTournaments.has(tournament.id) ? 'expanded' : ''}`}
@@ -136,19 +153,17 @@ export function AdminDashboard() {
                                             className={`expand-icon ${expandedTournaments.has(tournament.id) ? 'rotated' : ''}`}
                                         />
                                         <span className="event-name">{tournament.name}</span>
-                                        <span className="tournament-count">
-                                            {getEventsForTournament(tournament.id).length}
-                                        </span>
+                                        <span className="tournament-count">{events.length}</span>
                                     </button>
 
                                     {expandedTournaments.has(tournament.id) && (
                                         <ul className="tournament-dropdown">
-                                            {getEventsForTournament(tournament.id).length === 0 ? (
+                                            {events.length === 0 ? (
                                                 <li className="no-tournaments">
                                                     <Link to={`/setup?tournamentId=${tournament.id}`}>+ Add event</Link>
                                                 </li>
                                             ) : (
-                                                getEventsForTournament(tournament.id).map(e => (
+                                                events.map(e => (
                                                     <li
                                                         key={e.id}
                                                         className={`tournament-item ${selectedEvent?.id === e.id ? 'active' : ''}`}
@@ -158,8 +173,8 @@ export function AdminDashboard() {
                                                             onClick={() => handleSelectEvent(e.id)}
                                                         >
                                                             <span className="tournament-name">{e.name}</span>
-<span className={`tournament-status ${getStatusColor(e.status)}`}>
-                                                            {getStatusLabel(e.status)}
+                                                            <span className={`tournament-status ${getStatusColor(e.status)}`}>
+                                                                {getStatusLabel(e.status)}
                                                             </span>
                                                         </button>
                                                     </li>
@@ -175,19 +190,55 @@ export function AdminDashboard() {
 
                 <div className="tournament-detail">
                     {!selectedEvent ? (
-                        <EmptyState
-                            className="empty-state--fill"
-                            title="Select an event"
-                            description="Choose an event from the sidebar or go to Tournaments to create one"
-                            action={
-                                <Link to="/tournaments" className="create-btn-large">
-                                    <Calendar size={20} />
-                                    Go to Tournaments
-                                </Link>
-                            }
-                        />
+                        <div className="organizer-overview">
+                            {dashboard && (
+                                <div className="organizer-kpi-grid">
+                                    <div className="organizer-kpi-card">
+                                        <span className="kpi-icon"><Calendar size={18} /></span>
+                                        <div>
+                                            <span className="kpi-label">Tournaments</span>
+                                            <strong className="kpi-value">{dashboard.totalTournaments}</strong>
+                                        </div>
+                                    </div>
+                                    <div className="organizer-kpi-card">
+                                        <span className="kpi-icon"><Trophy size={18} /></span>
+                                        <div>
+                                            <span className="kpi-label">Active / Total Events</span>
+                                            <strong className="kpi-value">{dashboard.activeEvents} / {dashboard.totalEvents}</strong>
+                                        </div>
+                                    </div>
+                                    <div className="organizer-kpi-card">
+                                        <span className="kpi-icon"><CheckCircle2 size={18} /></span>
+                                        <div>
+                                            <span className="kpi-label">Completed Matches</span>
+                                            <strong className="kpi-value">{dashboard.completedMatches} / {dashboard.totalMatches}</strong>
+                                        </div>
+                                    </div>
+                                    <div className="organizer-kpi-card">
+                                        <span className="kpi-icon"><Activity size={18} /></span>
+                                        <div>
+                                            <span className="kpi-label">Teams / Referees</span>
+                                            <strong className="kpi-value">{dashboard.totalTeams} / {dashboard.assignedRefereesCount}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <EmptyState
+                                className="empty-state--fill"
+                                title="Select an event"
+                                description="Choose an event from the sidebar to enter scores, or go to Tournaments to create one"
+                                action={
+                                    <Link to="/tournaments" className="create-btn-large">
+                                        <Calendar size={20} />
+                                        Go to Tournaments
+                                    </Link>
+                                }
+                            />
+                        </div>
                     ) : (
                         <EventScoringPanel
+                            key={selectedEvent.id}
                             event={selectedEvent}
                             canEdit={canEdit}
                             onEventUpdate={handleEventUpdate}
@@ -223,7 +274,9 @@ export function AdminDashboard() {
                     <button className="modal-close" onClick={() => setShowShareModal(false)}>×</button>
                     <QRCodeShare
                         url={`${window.location.origin}/view/tournament/${shareTournamentId}`}
-                        tournamentName={tournaments.find(t => t.id === shareTournamentId)?.name || 'Tournament'}
+                        tournamentName={
+                            tournamentGroups.find(g => g.tournament.id === shareTournamentId)?.tournament.name || 'Tournament'
+                        }
                     />
                 </Modal>
             )}
@@ -232,7 +285,10 @@ export function AdminDashboard() {
             {showRefereeModal && selectedEvent && (
                 <RefereeAssignmentModal
                     eventId={selectedEvent.id}
-                    onClose={() => setShowRefereeModal(false)}
+                    onClose={() => {
+                        setShowRefereeModal(false);
+                        loadDashboard();
+                    }}
                 />
             )}
         </div>

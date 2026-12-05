@@ -12,6 +12,8 @@ import com.example.backend.event.repository.EventRefereeRepository;
 import com.example.backend.event.repository.EventRepository;
 import com.example.backend.event.repository.PoolRepository;
 import com.example.backend.exception.ForbiddenException;
+import com.example.backend.exception.NotFoundException;
+import com.example.backend.exception.ValidationException;
 import com.example.backend.match.dto.ScoreRules;
 import com.example.backend.match.dto.request.ScoreUpdateRequest;
 import com.example.backend.match.entity.Match;
@@ -60,21 +62,28 @@ class MatchServiceImplTest {
         event = new Event();
         event.setId(UUID.randomUUID());
         event.setTournament(tournament);
-        match = Match.builder().id(UUID.randomUUID()).event(event).status(MatchStatus.PENDING).build();
+        match = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .targetScore(11)
+                .winByTwo(true)
+                .scoreCap(15)
+                .status(MatchStatus.PENDING)
+                .build();
         when(matchRepository.findById(match.getId())).thenReturn(Optional.of(match));
     }
 
     @Test
     void updateRulesAllowedForOwner() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
-        assertDoesNotThrow(() -> service.updateRules(match.getId(), new ScoreRules(), "alice"));
+        assertDoesNotThrow(() -> service.updateRules(event.getId(), match.getId(), new ScoreRules(), "alice"));
     }
 
     @Test
     void updateRulesAllowedForAdmin() {
         User admin = User.builder().username("root").role(Role.ADMIN).build();
         when(userRepository.findByUsername("root")).thenReturn(Optional.of(admin));
-        assertDoesNotThrow(() -> service.updateRules(match.getId(), new ScoreRules(), "root"));
+        assertDoesNotThrow(() -> service.updateRules(event.getId(), match.getId(), new ScoreRules(), "root"));
     }
 
     @Test
@@ -83,7 +92,17 @@ class MatchServiceImplTest {
         when(userRepository.findByUsername("ref")).thenReturn(Optional.of(referee));
         when(eventRefereeRepository.existsByEventIdAndRefereeUsername(event.getId(), "ref")).thenReturn(true);
 
-        assertDoesNotThrow(() -> service.updateRules(match.getId(), new ScoreRules(), "ref"));
+        assertDoesNotThrow(() -> service.updateRules(event.getId(), match.getId(), new ScoreRules(), "ref"));
+    }
+
+    @Test
+    void updateRulesForbiddenForDemotedReferee() {
+        User demoted = User.builder().username("ref").role(Role.USER).build();
+        when(userRepository.findByUsername("ref")).thenReturn(Optional.of(demoted));
+        when(eventRefereeRepository.existsByEventIdAndRefereeUsername(event.getId(), "ref")).thenReturn(true);
+
+        assertThrows(ForbiddenException.class,
+                () -> service.updateRules(event.getId(), match.getId(), new ScoreRules(), "ref"));
     }
 
     @Test
@@ -93,7 +112,43 @@ class MatchServiceImplTest {
         when(eventRefereeRepository.existsByEventIdAndRefereeUsername(event.getId(), "mallory")).thenReturn(false);
 
         assertThrows(ForbiddenException.class,
-                () -> service.updateRules(match.getId(), new ScoreRules(), "mallory"));
+                () -> service.updateRules(event.getId(), match.getId(), new ScoreRules(), "mallory"));
+    }
+
+    @Test
+    void rejectsMismatchedEventIdOnMatchLookupAndMutation() {
+        UUID otherEventId = UUID.randomUUID();
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+
+        assertThrows(NotFoundException.class, () -> service.getMatchById(otherEventId, match.getId()));
+        assertThrows(NotFoundException.class,
+                () -> service.updateRules(otherEventId, match.getId(), new ScoreRules(), "alice"));
+    }
+
+    @Test
+    void updateRulesRejectsScoreCapBelowTarget() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+        ScoreRules invalid = new ScoreRules();
+        invalid.setTargetScore(21);
+        invalid.setScoreCap(15);
+
+        assertThrows(ValidationException.class,
+                () -> service.updateRules(event.getId(), match.getId(), invalid, "alice"));
+    }
+
+    @Test
+    void updateScoreRejectsUnpopulatedOrSkippedMatch() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+        ScoreUpdateRequest req = new ScoreUpdateRequest();
+        req.setTeam1Score(11);
+        req.setTeam2Score(9);
+
+        assertThrows(ValidationException.class,
+                () -> service.updateScore(event.getId(), match.getId(), req, "alice"));
+
+        match.setStatus(MatchStatus.SKIPPED);
+        assertThrows(ValidationException.class,
+                () -> service.updateScore(event.getId(), match.getId(), req, "alice"));
     }
 
     @Test
@@ -158,7 +213,7 @@ class MatchServiceImplTest {
         request.setTeam1Score(15);
         request.setTeam2Score(10);
 
-        service.updateScore(lbRound1.getId(), request, "alice");
+        service.updateScore(event.getId(), lbRound1.getId(), request, "alice");
 
         assertEquals(lbWinner, lbDropIn.getTeam1());
         assertEquals(MatchStatus.PENDING, lbDropIn.getStatus());
@@ -231,7 +286,7 @@ class MatchServiceImplTest {
         request.setTeam1Score(15);
         request.setTeam2Score(8);
 
-        service.updateScore(round1Match.getId(), request, "alice");
+        service.updateScore(event.getId(), round1Match.getId(), request, "alice");
 
         assertEquals(MatchStatus.COMPLETED, byeSemi.getStatus());
         assertEquals(teamA, byeSemi.getWinner());

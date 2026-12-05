@@ -602,3 +602,55 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ========== ORGANIZER KPI OVERVIEW ========== */
+.organizer-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.organizer-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+}
+
+.organizer-kpi-card {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1.15rem 1.25rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.organizer-kpi-card .kpi-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: rgba(47, 107, 82, 0.12);
+    color: var(--accent-court);
+    flex-shrink: 0;
+}
+
+.organizer-kpi-card .kpi-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.organizer-kpi-card .kpi-value {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 1.35rem;
+    color: var(--text-primary);
+}

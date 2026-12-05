@@ -48,8 +48,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return { success: false, error: response.error };
     };
 
-    const signup = async (username: string, phoneNumber: string, password: string) => {
-        const response = await api.signup({ username, phoneNumber, password });
+    const signup = async (
+        username: string,
+        phoneNumber: string,
+        password: string,
+        location?: { country?: string; city?: string }
+    ) => {
+        const response = await api.signup({
+            username,
+            phoneNumber,
+            password,
+            country: location?.country?.trim() || undefined,
+            city: location?.city?.trim() || undefined,
+        });
         if (response.success) {
             setUser(response.data.user);
             localStorage.setItem('pickleball_auth_token', response.data.token);

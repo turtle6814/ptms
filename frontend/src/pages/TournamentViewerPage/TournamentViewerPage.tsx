@@ -6,7 +6,7 @@ import { MatchCard } from '../../components/MatchCard/MatchCard';
 import { EliminationBracket } from '../../components/EliminationBracket/EliminationBracket';
 import { TournamentTabs } from '../../components/TournamentTabs/TournamentTabs';
 import { getTournamentById, getTournamentEvents, pollEvent } from '../../api';
-import { Event, Tournament } from '../../api/types';
+import { Event, EventSummary, Tournament } from '../../api/types';
 import { useEventSubscription } from '../../hooks/useEventSubscription';
 import { LoadingState } from '../../components/LoadingState/LoadingState';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
@@ -17,7 +17,7 @@ import './TournamentViewerPage.css';
 export function TournamentViewerPage() {
     const { tournamentId } = useParams<{ tournamentId: string }>();
     const [tournament, setTournament] = useState<Tournament | null>(null);
-    const [events, setEvents] = useState<Event[]>([]);
+    const [events, setEvents] = useState<EventSummary[]>([]);
     const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -48,17 +48,17 @@ export function TournamentViewerPage() {
 
             if (eventsRes.success) {
                 setEvents(eventsRes.data);
-                // Auto-select first event and fetch full data
+                // Auto-select first event and fetch full hydrated event data
                 if (eventsRes.data.length > 0) {
                     const firstEvent = eventsRes.data[0];
-                    setSelectedEvent(firstEvent);
-
-                    // Immediately fetch full event data (pools, bracket, etc.)
                     const fullData = await pollEvent(firstEvent.id);
                     if (fullData.success) {
                         setSelectedEvent(fullData.data);
-                        setEvents(prev => prev.map(e => e.id === fullData.data.id ? fullData.data : e));
+                    } else {
+                        setSelectedEvent(null);
                     }
+                } else {
+                    setSelectedEvent(null);
                 }
                 setLastUpdated(new Date());
             }
@@ -70,21 +70,22 @@ export function TournamentViewerPage() {
     // Subscribe to live updates for selected event
     useEventSubscription(selectedEvent, (updated) => {
         setSelectedEvent(updated);
-        setEvents(prev => prev.map(e => e.id === updated.id ? updated : e));
+        setEvents(prev => prev.map(e =>
+            e.id === updated.id ? { ...e, name: updated.name, status: updated.status } : e
+        ));
         setLastUpdated(new Date());
     });
 
     // Poll removed — using WebSocket (subscribeEvent) for real-time updates
 
-    const handleSelectEvent = async (event: Event) => {
-        setSelectedEvent(event); // Show immediately with whatever data we have
+    const handleSelectEvent = async (event: EventSummary) => {
         setDropdownOpen(false);
-
-        // Immediately fetch full event data (don't wait for next poll)
         const response = await pollEvent(event.id);
         if (response.success) {
             setSelectedEvent(response.data);
-            setEvents(prev => prev.map(e => e.id === response.data.id ? response.data : e));
+            setEvents(prev => prev.map(e =>
+                e.id === response.data.id ? { ...e, name: response.data.name, status: response.data.status } : e
+            ));
             setLastUpdated(new Date());
         }
     };
@@ -198,7 +199,11 @@ export function TournamentViewerPage() {
                                                 <PoolStandings
                                                     poolName={pool.name}
                                                     standings={pool.standings}
-                                                    highlightTop={2}
+                                                    highlightTop={
+                                                        selectedEvent.format === 'ROUND_ROBIN_ONLY'
+                                                            ? 0
+                                                            : (selectedEvent.advancementPerPool || 2)
+                                                    }
                                                 />
 
                                                 <div className="pool-matches-view">
