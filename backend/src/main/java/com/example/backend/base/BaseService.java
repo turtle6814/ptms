@@ -4,6 +4,7 @@ import com.example.backend.enums.Role;
 import com.example.backend.exception.ForbiddenException;
 import com.example.backend.exception.NotFoundException;
 import com.example.backend.tournament.entity.Tournament;
+import com.example.backend.user.entity.User;
 import com.example.backend.user.repository.UserRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -37,10 +38,15 @@ public abstract class BaseService<T, ID, RES> {
     }
 
     protected void verifyOwnership(Tournament tournament, String username) {
-        if (isAdmin(username)) {
+        User actor = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ForbiddenException("You do not have permission to perform this action"));
+        if (actor.getRole() == Role.ADMIN) {
             return;
         }
-        if (tournament.getOwner() == null || !tournament.getOwner().getUsername().equals(username)) {
+        boolean isOrganizerOwner = actor.getRole() == Role.ORGANIZER
+                && tournament.getOwner() != null
+                && tournament.getOwner().getUsername().equals(username);
+        if (!isOrganizerOwner) {
             throw new ForbiddenException("You do not have permission to perform this action");
         }
     }

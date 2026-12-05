@@ -29,6 +29,7 @@ import com.example.backend.match.mapper.MatchMapper;
 import com.example.backend.match.repository.BracketSlotSourceRepository;
 import com.example.backend.match.repository.MatchRepository;
 import com.example.backend.match.service.MatchService;
+import com.example.backend.user.entity.User;
 import com.example.backend.user.repository.UserRepository;
 import com.example.backend.utils.StandingsCalculator;
 import org.springframework.stereotype.Service;
@@ -241,18 +242,19 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
     }
 
     private void verifyMatchAccess(Match match, String username) {
-        if (isAdmin(username)) {
+        User actor = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ForbiddenException("You do not have permission to update this match"));
+        if (actor.getRole() == Role.ADMIN) {
             return;
         }
         var tournament = match.getEvent().getTournament();
-        boolean isOwner = tournament.getOwner() != null && tournament.getOwner().getUsername().equals(username);
-        if (isOwner) {
+        boolean isOrganizerOwner = actor.getRole() == Role.ORGANIZER
+                && tournament.getOwner() != null
+                && tournament.getOwner().getUsername().equals(username);
+        if (isOrganizerOwner) {
             return;
         }
-        boolean hasRefereeRole = userRepository.findByUsername(username)
-                .map(user -> user.getRole() == Role.REFEREE)
-                .orElse(false);
-        boolean isAssignedReferee = hasRefereeRole && eventRefereeRepository
+        boolean isAssignedReferee = actor.getRole() == Role.REFEREE && eventRefereeRepository
                 .existsByEventIdAndRefereeUsername(match.getEvent().getId(), username);
         if (!isAssignedReferee) {
             throw new ForbiddenException("You do not have permission to update this match");

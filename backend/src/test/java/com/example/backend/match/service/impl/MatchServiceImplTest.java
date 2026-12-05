@@ -108,6 +108,28 @@ class MatchServiceImplTest {
     }
 
     @Test
+    void matchMutationsForbiddenForDemotedOrganizerOwner() {
+        User demotedOwner = User.builder().username("alice").role(Role.USER).build();
+        match.setTeam1(Team.builder().id(UUID.randomUUID()).name("A").event(event).build());
+        match.setTeam2(Team.builder().id(UUID.randomUUID()).name("B").event(event).build());
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(demotedOwner));
+
+        ScoreUpdateRequest scoreReq = new ScoreUpdateRequest();
+        scoreReq.setTeam1Score(11);
+        scoreReq.setTeam2Score(9);
+        assertThrows(ForbiddenException.class,
+                () -> service.updateScore(event.getId(), match.getId(), scoreReq, "alice"));
+        assertThrows(ForbiddenException.class,
+                () -> service.updateRules(event.getId(), match.getId(), new ScoreRules(), "alice"));
+
+        ForfeitRequest forfeitReq = new ForfeitRequest();
+        forfeitReq.setWinnerId(match.getTeam1().getId());
+        forfeitReq.setStatus(MatchStatus.FORFEIT);
+        assertThrows(ForbiddenException.class,
+                () -> service.recordForfeit(event.getId(), match.getId(), forfeitReq, "alice"));
+    }
+
+    @Test
     void updateRulesForbiddenForUnrelatedUser() {
         User stranger = User.builder().username("mallory").role(Role.ORGANIZER).build();
         when(userRepository.findByUsername("mallory")).thenReturn(Optional.of(stranger));

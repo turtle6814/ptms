@@ -32,3 +32,7 @@ services:
           property: password
       - key: JWT_SECRET
         generateValue: true
+      - key: SPRINGDOC_API_DOCS_ENABLED
+        value: "false"
+      - key: SPRINGDOC_SWAGGER_UI_ENABLED
+        value: "false"

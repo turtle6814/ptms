@@ -88,6 +88,9 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
                                                          Pageable pageable, String username) {
         User actor = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+        if (actor.getRole() != Role.ORGANIZER && actor.getRole() != Role.ADMIN) {
+            throw new ForbiddenException("Only organizers or admins can view managed events");
+        }
         Page<Event> page = actor.getRole() == Role.ADMIN
                 ? eventRepository.findAllFiltered(status, tournamentId, pageable)
                 : eventRepository.findByOwnerFiltered(actor, status, tournamentId, pageable);

@@ -149,4 +149,20 @@ class TournamentServiceImplTest {
         verify(eventMapper).toSummaryResponse(event);
         verify(modelMapper, never()).map(eq(event), any());
     }
+
+    @Test
+    void demotedOrganizerCannotListUpdateOrDeleteOwnedTournament() {
+        User demoted = User.builder().id(UUID.randomUUID()).username("exorg").role(Role.USER).build();
+        UUID id = UUID.randomUUID();
+        Tournament t = Tournament.builder().id(id).name("Open").owner(demoted).build();
+        when(userRepository.findByUsername("exorg")).thenReturn(Optional.of(demoted));
+        when(tournamentRepository.findById(id)).thenReturn(Optional.of(t));
+
+        assertThrows(ForbiddenException.class,
+                () -> service.getTournaments(null, PageRequest.of(0, 20), "exorg"));
+        assertThrows(ForbiddenException.class,
+                () -> service.updateTournament(id, new UpdateTournamentRequest(), "exorg"));
+        assertThrows(ForbiddenException.class,
+                () -> service.deleteTournament(id, "exorg"));
+    }
 }
