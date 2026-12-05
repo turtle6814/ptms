@@ -408,9 +408,10 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
                     .filter(m -> m.getMatchType() == MatchType.BRACKET)
                     .toList();
 
-            // Exclude the 3rd place match (optional) from the completion check: the terminal
-            // match (nothing to advance to) that is a loser-edge target, same structural rule
-            // used to identify it for display.
+            // Exclude the optional WINNERS 3rd-place match from the completion check: the terminal
+            // WINNERS match (nothing to advance to) that is a loser-edge target. Filtering to
+            // WINNERS avoids mistaking a 1-match Series A/B consolation (LOSERS) final for an
+            // optional 3rd-place match.
             Set<UUID> loserEdgeTargetIds = eliminationMatches.stream()
                     .map(Match::getLoserNextMatch)
                     .filter(m -> m != null)
@@ -418,12 +419,24 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
                     .collect(Collectors.toSet());
 
             boolean allComplete = eliminationMatches.stream()
-                    .filter(m -> !(m.getWinnerNextMatch() == null && loserEdgeTargetIds.contains(m.getId())))
+                    .filter(m -> !isOptionalThirdPlaceMatch(m, loserEdgeTargetIds))
                     .allMatch(m -> m.getStatus().isFinished());
 
             if (allComplete && !eliminationMatches.isEmpty()) {
+                eliminationMatches.stream()
+                        .filter(m -> isOptionalThirdPlaceMatch(m, loserEdgeTargetIds) && !m.getStatus().isFinished())
+                        .forEach(thirdPlace -> {
+                            thirdPlace.setStatus(MatchStatus.SKIPPED);
+                            matchRepository.save(thirdPlace);
+                        });
                 event.setStatus(EventStatus.COMPLETED);
             }
         }
+    }
+
+    private boolean isOptionalThirdPlaceMatch(Match match, Set<UUID> loserEdgeTargetIds) {
+        return match.getBracketType() == BracketType.WINNERS
+                && match.getWinnerNextMatch() == null
+                && loserEdgeTargetIds.contains(match.getId());
     }
 }

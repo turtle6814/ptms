@@ -31,8 +31,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class OrganizerServiceImpl implements OrganizerService {
 
-    private static final Set<MatchStatus> FINISHED_STATUSES = Set.of(
-            MatchStatus.COMPLETED, MatchStatus.FORFEIT, MatchStatus.WALKOVER, MatchStatus.SKIPPED);
+    private static final Set<MatchStatus> PLAYED_STATUSES = Set.of(
+            MatchStatus.COMPLETED, MatchStatus.FORFEIT, MatchStatus.WALKOVER);
 
     private final UserRepository userRepository;
     private final TournamentRepository tournamentRepository;
@@ -67,10 +67,12 @@ public class OrganizerServiceImpl implements OrganizerService {
                 : eventRepository.countByTournamentOwnerAndStatus(actor, EventStatus.COMPLETED);
         long activeEvents = Math.max(0, totalEvents - completedEvents);
         long totalTeams = isAdmin ? teamRepository.count() : teamRepository.countByEventTournamentOwner(actor);
-        long totalMatches = isAdmin ? matchRepository.count() : matchRepository.countByEventTournamentOwner(actor);
+        long totalMatches = isAdmin
+                ? matchRepository.countByStatusNot(MatchStatus.SKIPPED)
+                : matchRepository.countByEventTournamentOwnerAndStatusNot(actor, MatchStatus.SKIPPED);
         long completedMatches = isAdmin
-                ? matchRepository.countByStatusIn(FINISHED_STATUSES)
-                : matchRepository.countByEventTournamentOwnerAndStatusIn(actor, FINISHED_STATUSES);
+                ? matchRepository.countByStatusIn(PLAYED_STATUSES)
+                : matchRepository.countByEventTournamentOwnerAndStatusIn(actor, PLAYED_STATUSES);
         long assignedRefereesCount = isAdmin
                 ? eventRefereeRepository.countDistinctReferees()
                 : eventRefereeRepository.countDistinctRefereesByTournamentOwner(actor);

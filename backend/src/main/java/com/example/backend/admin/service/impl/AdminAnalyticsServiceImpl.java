@@ -35,8 +35,8 @@ public class AdminAnalyticsServiceImpl implements AdminAnalyticsService {
 
     private static final int MIN_DAYS = 1;
     private static final int MAX_DAYS = 90;
-    private static final Set<MatchStatus> FINISHED_STATUSES = Set.of(
-            MatchStatus.COMPLETED, MatchStatus.FORFEIT, MatchStatus.WALKOVER, MatchStatus.SKIPPED);
+    private static final Set<MatchStatus> PLAYED_STATUSES = Set.of(
+            MatchStatus.COMPLETED, MatchStatus.FORFEIT, MatchStatus.WALKOVER);
 
     private final UserRepository userRepository;
     private final TournamentRepository tournamentRepository;
@@ -100,8 +100,8 @@ public class AdminAnalyticsServiceImpl implements AdminAnalyticsService {
                 .totalEvents(totalEvents)
                 .activeEvents(activeEvents)
                 .completedEvents(completedEvents)
-                .totalMatches(matchRepository.count())
-                .completedMatches(matchRepository.countByStatusIn(FINISHED_STATUSES))
+                .totalMatches(matchRepository.countByStatusNot(MatchStatus.SKIPPED))
+                .completedMatches(matchRepository.countByStatusIn(PLAYED_STATUSES))
                 .activeWebSocketConnections(webSocketSessionTracker.getActiveConnectionCount())
                 .totalRequests(totalRequests)
                 .clientErrors4xx(clientErrors)

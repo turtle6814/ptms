@@ -3,6 +3,7 @@ package com.example.backend.admin.service.impl;
 import com.example.backend.admin.repository.RequestMetricRepository;
 import com.example.backend.admin.service.WebSocketSessionTracker;
 import com.example.backend.enums.EventStatus;
+import com.example.backend.enums.MatchStatus;
 import com.example.backend.enums.Role;
 import com.example.backend.event.repository.EventRepository;
 import com.example.backend.exception.ForbiddenException;
@@ -65,7 +66,7 @@ class AdminAnalyticsServiceImplTest {
         when(tournamentRepository.count()).thenReturn(3L);
         when(eventRepository.count()).thenReturn(6L);
         when(eventRepository.countByStatus(EventStatus.COMPLETED)).thenReturn(2L);
-        when(matchRepository.count()).thenReturn(40L);
+        when(matchRepository.countByStatusNot(MatchStatus.SKIPPED)).thenReturn(40L);
         when(matchRepository.countByStatusIn(any())).thenReturn(30L);
 
         when(requestMetricRepository.countByCreatedAtAfter(any())).thenReturn(100L);

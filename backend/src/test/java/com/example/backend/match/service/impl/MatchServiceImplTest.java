@@ -317,4 +317,79 @@ class MatchServiceImplTest {
         assertEquals(teamA, finals.getTeam2());
         assertEquals(MatchStatus.PENDING, finals.getStatus());
     }
+
+    @Test
+    void completingFinalsSkipsUnplayedThirdPlaceMatch() {
+        event.setStatus(EventStatus.ELIMINATION);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+
+        Team teamA = Team.builder().id(UUID.randomUUID()).name("A1").event(event).build();
+        Team teamB = Team.builder().id(UUID.randomUUID()).name("B1").event(event).build();
+        Team teamC = Team.builder().id(UUID.randomUUID()).name("A2").event(event).build();
+        Team teamD = Team.builder().id(UUID.randomUUID()).name("B2").event(event).build();
+
+        Match thirdPlace = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(2)
+                .bracketPosition(2)
+                .team1(teamC)
+                .team2(teamD)
+                .status(MatchStatus.PENDING)
+                .build();
+        Match finals = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(2)
+                .bracketPosition(1)
+                .team1(teamA)
+                .team2(teamB)
+                .targetScore(15)
+                .winByTwo(true)
+                .scoreCap(21)
+                .status(MatchStatus.PENDING)
+                .build();
+        Match semi1 = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(1)
+                .bracketPosition(1)
+                .status(MatchStatus.COMPLETED)
+                .winnerNextMatch(finals)
+                .winnerNextSlot(BracketSlot.TEAM1)
+                .loserNextMatch(thirdPlace)
+                .loserNextSlot(BracketSlot.TEAM1)
+                .build();
+        Match semi2 = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(1)
+                .bracketPosition(2)
+                .status(MatchStatus.COMPLETED)
+                .winnerNextMatch(finals)
+                .winnerNextSlot(BracketSlot.TEAM2)
+                .loserNextMatch(thirdPlace)
+                .loserNextSlot(BracketSlot.TEAM2)
+                .build();
+
+        when(matchRepository.findById(finals.getId())).thenReturn(Optional.of(finals));
+        when(matchRepository.findByEventId(event.getId())).thenReturn(List.of(semi1, semi2, finals, thirdPlace));
+
+        ScoreUpdateRequest request = new ScoreUpdateRequest();
+        request.setTeam1Score(15);
+        request.setTeam2Score(10);
+
+        service.updateScore(event.getId(), finals.getId(), request, "alice");
+
+        assertEquals(EventStatus.COMPLETED, event.getStatus());
+        assertEquals(MatchStatus.SKIPPED, thirdPlace.getStatus());
+    }
 }

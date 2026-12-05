@@ -1,6 +1,7 @@
 package com.example.backend.organizer.service.impl;
 
 import com.example.backend.enums.EventStatus;
+import com.example.backend.enums.MatchStatus;
 import com.example.backend.enums.Role;
 import com.example.backend.event.dto.response.EventSummaryResponse;
 import com.example.backend.event.entity.Event;
@@ -72,17 +73,25 @@ class OrganizerServiceImplTest {
         when(eventRepository.countByTournamentOwnerAndStatus(org, EventStatus.COMPLETED)).thenReturn(1L);
         when(eventRepository.count()).thenReturn(5L);
         when(eventRepository.countByStatus(EventStatus.COMPLETED)).thenReturn(2L);
+        when(matchRepository.countByEventTournamentOwnerAndStatusNot(org, MatchStatus.SKIPPED)).thenReturn(5L);
+        when(matchRepository.countByEventTournamentOwnerAndStatusIn(any(), any())).thenReturn(5L);
+        when(matchRepository.countByStatusNot(MatchStatus.SKIPPED)).thenReturn(10L);
+        when(matchRepository.countByStatusIn(any())).thenReturn(8L);
         when(tournamentMapper.toResponse(t)).thenReturn(new TournamentResponse());
         when(eventMapper.toSummaryResponse(event)).thenReturn(new EventSummaryResponse());
 
         var orgDash = service.getDashboard("org");
         assertEquals(1L, orgDash.getTotalTournaments());
         assertEquals(2L, orgDash.getActiveEvents());
+        assertEquals(5L, orgDash.getTotalMatches());
+        assertEquals(5L, orgDash.getCompletedMatches());
         assertEquals(1, orgDash.getTournaments().size());
 
         var adminDash = service.getDashboard("admin");
         assertEquals(2L, adminDash.getTotalTournaments());
         assertEquals(3L, adminDash.getActiveEvents());
+        assertEquals(10L, adminDash.getTotalMatches());
+        assertEquals(8L, adminDash.getCompletedMatches());
         verify(tournamentRepository).findAll(any(Sort.class));
     }
 }

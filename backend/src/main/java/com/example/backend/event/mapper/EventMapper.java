@@ -33,8 +33,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class EventMapper {
 
-    private static final Set<MatchStatus> FINISHED_STATUSES = Set.of(
-            MatchStatus.COMPLETED, MatchStatus.FORFEIT, MatchStatus.WALKOVER, MatchStatus.SKIPPED);
+    private static final Set<MatchStatus> PLAYED_STATUSES = Set.of(
+            MatchStatus.COMPLETED, MatchStatus.FORFEIT, MatchStatus.WALKOVER);
 
     private final ModelMapper modelMapper;
     private final MatchRepository matchRepository;
@@ -53,8 +53,8 @@ public class EventMapper {
                 .wildcardCount(event.getWildcardCount())
                 .poolCount(poolRepository.countByEventId(event.getId()))
                 .teamCount(teamRepository.countByEventId(event.getId()))
-                .matchCount(matchRepository.countByEventId(event.getId()))
-                .completedMatchCount(matchRepository.countByEventIdAndStatusIn(event.getId(), FINISHED_STATUSES))
+                .matchCount(matchRepository.countByEventIdAndStatusNot(event.getId(), MatchStatus.SKIPPED))
+                .completedMatchCount(matchRepository.countByEventIdAndStatusIn(event.getId(), PLAYED_STATUSES))
                 .createdAt(event.getCreatedAt())
                 .updatedAt(event.getUpdatedAt())
                 .build();
