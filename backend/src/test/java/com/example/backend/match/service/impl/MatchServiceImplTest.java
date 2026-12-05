@@ -7,6 +7,7 @@ import com.example.backend.enums.MatchStatus;
 import com.example.backend.enums.MatchType;
 import com.example.backend.enums.Role;
 import com.example.backend.event.entity.Event;
+import com.example.backend.event.entity.Pool;
 import com.example.backend.event.entity.Team;
 import com.example.backend.event.repository.EventRefereeRepository;
 import com.example.backend.event.repository.EventRepository;
@@ -391,5 +392,152 @@ class MatchServiceImplTest {
 
         assertEquals(EventStatus.COMPLETED, event.getStatus());
         assertEquals(MatchStatus.SKIPPED, thirdPlace.getStatus());
+    }
+
+    @Test
+    void savedPoolMatchCanBeReEditedUntilEliminationStarts() {
+        event.setStatus(EventStatus.POOL_PLAY);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+
+        Team teamA = Team.builder().id(UUID.randomUUID()).name("A1").event(event).build();
+        Team teamB = Team.builder().id(UUID.randomUUID()).name("A2").event(event).build();
+        Pool pool = new Pool();
+        pool.setId(UUID.randomUUID());
+        pool.setEvent(event);
+
+        Match poolMatch = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .pool(pool)
+                .matchType(MatchType.POOL)
+                .team1(teamA)
+                .team2(teamB)
+                .winner(teamA)
+                .targetScore(11)
+                .winByTwo(true)
+                .scoreCap(15)
+                .status(MatchStatus.WALKOVER)
+                .build();
+        Match pendingSemi = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .status(MatchStatus.PENDING)
+                .build();
+
+        when(matchRepository.findById(poolMatch.getId())).thenReturn(Optional.of(poolMatch));
+        when(matchRepository.findByEventIdAndMatchType(event.getId(), MatchType.BRACKET))
+                .thenReturn(List.of(pendingSemi));
+        when(matchRepository.findByPoolId(pool.getId())).thenReturn(List.of(poolMatch, Match.builder()
+                .id(UUID.randomUUID()).event(event).pool(pool).status(MatchStatus.PENDING).build()));
+
+        // Convert saved WALKOVER into a scored COMPLETED match
+        ScoreUpdateRequest scoreReq = new ScoreUpdateRequest();
+        scoreReq.setTeam1Score(6);
+        scoreReq.setTeam2Score(11);
+        service.updateScore(event.getId(), poolMatch.getId(), scoreReq, "alice");
+        assertEquals(MatchStatus.COMPLETED, poolMatch.getStatus());
+        assertEquals(teamB, poolMatch.getWinner());
+        assertEquals(6, poolMatch.getTeam1Score());
+        assertEquals(11, poolMatch.getTeam2Score());
+
+        // Convert saved COMPLETED match back to FORFEIT
+        ForfeitRequest forfeitReq = new ForfeitRequest();
+        forfeitReq.setWinnerId(teamA.getId());
+        forfeitReq.setStatus(MatchStatus.FORFEIT);
+        service.recordForfeit(event.getId(), poolMatch.getId(), forfeitReq, "alice");
+        assertEquals(MatchStatus.FORFEIT, poolMatch.getStatus());
+        assertEquals(teamA, poolMatch.getWinner());
+        assertNull(poolMatch.getTeam1Score());
+
+        // Once a bracket match has been played, editing pool matches is rejected
+        pendingSemi.setStatus(MatchStatus.COMPLETED);
+        assertThrows(ValidationException.class,
+                () -> service.updateScore(event.getId(), poolMatch.getId(), scoreReq, "alice"));
+        assertThrows(ValidationException.class,
+                () -> service.recordForfeit(event.getId(), poolMatch.getId(), forfeitReq, "alice"));
+    }
+
+    @Test
+    void savedBracketMatchReEditGuardsPlayedDownstreamMatches() {
+        event.setStatus(EventStatus.ELIMINATION);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+
+        Team teamA = Team.builder().id(UUID.randomUUID()).name("A1").event(event).build();
+        Team teamB = Team.builder().id(UUID.randomUUID()).name("B2").event(event).build();
+
+        Match finals = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(2)
+                .bracketPosition(1)
+                .team1(teamA)
+                .status(MatchStatus.PENDING)
+                .build();
+        Match thirdPlace = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(2)
+                .bracketPosition(2)
+                .team1(teamB)
+                .status(MatchStatus.PENDING)
+                .build();
+        Match semi1 = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(1)
+                .bracketPosition(1)
+                .team1(teamA)
+                .team2(teamB)
+                .team1Score(15)
+                .team2Score(10)
+                .winner(teamA)
+                .targetScore(15)
+                .winByTwo(true)
+                .scoreCap(21)
+                .status(MatchStatus.COMPLETED)
+                .winnerNextMatch(finals)
+                .winnerNextSlot(BracketSlot.TEAM1)
+                .loserNextMatch(thirdPlace)
+                .loserNextSlot(BracketSlot.TEAM1)
+                .build();
+
+        when(matchRepository.findById(semi1.getId())).thenReturn(Optional.of(semi1));
+        when(matchRepository.findByEventId(event.getId())).thenReturn(List.of(semi1, finals, thirdPlace));
+        when(matchRepository.findByWinnerNextMatch_Id(finals.getId())).thenReturn(List.of(semi1, Match.builder().build()));
+        when(matchRepository.findByLoserNextMatch_Id(finals.getId())).thenReturn(Collections.emptyList());
+        when(bracketSlotSourceRepository.findByBracketMatch_Id(finals.getId())).thenReturn(Collections.emptyList());
+
+        // Before downstream matches are played, reversing the semifinal winner re-routes finals and 3rd-place
+        ScoreUpdateRequest flipWinner = new ScoreUpdateRequest();
+        flipWinner.setTeam1Score(10);
+        flipWinner.setTeam2Score(15);
+        service.updateScore(event.getId(), semi1.getId(), flipWinner, "alice");
+        assertEquals(teamB, semi1.getWinner());
+        assertEquals(teamB, finals.getTeam1());
+        assertEquals(teamA, thirdPlace.getTeam1());
+
+        // Once 3rd-place has been played, fixing score while keeping the same winner is still allowed
+        thirdPlace.setStatus(MatchStatus.COMPLETED);
+        ScoreUpdateRequest sameWinnerScoreFix = new ScoreUpdateRequest();
+        sameWinnerScoreFix.setTeam1Score(12);
+        sameWinnerScoreFix.setTeam2Score(15);
+        service.updateScore(event.getId(), semi1.getId(), sameWinnerScoreFix, "alice");
+        assertEquals(12, semi1.getTeam1Score());
+        assertEquals(teamB, semi1.getWinner());
+
+        // Changing the winner after a downstream match was played is rejected
+        ScoreUpdateRequest reverseAfterDownstream = new ScoreUpdateRequest();
+        reverseAfterDownstream.setTeam1Score(15);
+        reverseAfterDownstream.setTeam2Score(12);
+        assertThrows(ValidationException.class,
+                () -> service.updateScore(event.getId(), semi1.getId(), reverseAfterDownstream, "alice"));
     }
 }

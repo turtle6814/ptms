@@ -135,17 +135,6 @@
     color: var(--accent-court-dark);
 }
 
-.team-row.winner .team-name::after {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--accent-court);
-    margin-left: 0.45rem;
-    vertical-align: middle;
-}
-
 /* Scoreboard slat - signature score treatment, shared with .slat utility */
 .team-score {
     font-family: var(--font-mono);

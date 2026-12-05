@@ -92,13 +92,18 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         }
         com.example.backend.validation.ScoreRules.validate(match, request.getTeam1Score(), request.getTeam2Score());
 
+        Team newWinner = request.getTeam1Score() > request.getTeam2Score() ? match.getTeam1() : match.getTeam2();
+        boolean wasFinished = match.getStatus().isFinished();
+        boolean winnerChanged = match.getWinner() != null && !match.getWinner().getId().equals(newWinner.getId());
+        requireEditableMatch(match, winnerChanged);
+
         match.setTeam1Score(request.getTeam1Score());
         match.setTeam2Score(request.getTeam2Score());
         match.setStatus(MatchStatus.COMPLETED);
-        match.setWinner(request.getTeam1Score() > request.getTeam2Score() ? match.getTeam1() : match.getTeam2());
+        match.setWinner(newWinner);
 
         matchRepository.saveAndFlush(match);
-        advanceTournamentState(match);
+        advanceTournamentState(match, wasFinished, winnerChanged);
 
         return matchMapper.toResponse(match);
     }
@@ -165,13 +170,17 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
             throw new ValidationException("Winner must be one of the two teams in this match");
         }
 
+        boolean wasFinished = match.getStatus().isFinished();
+        boolean winnerChanged = match.getWinner() != null && !match.getWinner().getId().equals(winnerTeam.getId());
+        requireEditableMatch(match, winnerChanged);
+
         match.setWinner(winnerTeam);
         match.setStatus(request.getStatus());
         match.setTeam1Score(null);
         match.setTeam2Score(null);
 
         matchRepository.saveAndFlush(match);
-        advanceTournamentState(match);
+        advanceTournamentState(match, wasFinished, winnerChanged);
 
         return matchMapper.toResponse(match);
     }
@@ -190,11 +199,33 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         }
     }
 
-    private void advanceTournamentState(Match match) {
+    private void requireEditableMatch(Match match, boolean winnerChanged) {
+        if (match.getMatchType() == MatchType.POOL) {
+            boolean bracketStarted = matchRepository.findByEventIdAndMatchType(match.getEvent().getId(), MatchType.BRACKET)
+                    .stream()
+                    .anyMatch(m -> m.getStatus().isFinished());
+            if (bracketStarted) {
+                throw new ValidationException("Cannot edit pool matches after elimination matches have been played");
+            }
+        } else if (match.getMatchType() == MatchType.BRACKET && winnerChanged && hasFinishedDownstreamMatch(match)) {
+            throw new ValidationException("Cannot change the winner after a subsequent bracket match has been played");
+        }
+    }
+
+    private boolean hasFinishedDownstreamMatch(Match match) {
+        Match winnerNext = match.getWinnerNextMatch();
+        if (winnerNext != null && winnerNext.getStatus().isFinished()) {
+            return true;
+        }
+        Match loserNext = match.getLoserNextMatch();
+        return loserNext != null && loserNext.getStatus().isFinished();
+    }
+
+    private void advanceTournamentState(Match match, boolean wasFinished, boolean winnerChanged) {
         try {
             if (match.getMatchType() == MatchType.POOL) {
                 checkAndAdvancePoolWinners(match.getPool());
-            } else if (match.getMatchType() == MatchType.BRACKET) {
+            } else if (match.getMatchType() == MatchType.BRACKET && (!wasFinished || winnerChanged)) {
                 advanceInBracket(match);
             }
 

@@ -40,6 +40,21 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
     const team1 = teams.find(t => t.id === match.team1Id);
     const team2 = teams.find(t => t.id === match.team2Id);
 
+    const handleStartEdit = () => {
+        setTeam1Score(match.team1Score?.toString() ?? '');
+        setTeam2Score(match.team2Score?.toString() ?? '');
+        setScoreError(null);
+        setIsForfeiting(false);
+        setIsEditing(true);
+    };
+
+    const handleStartForfeit = () => {
+        setForfeitStatus(match.status === 'WALKOVER' ? 'WALKOVER' : 'FORFEIT');
+        setScoreError(null);
+        setIsEditing(false);
+        setIsForfeiting(true);
+    };
+
     const handleSave = () => {
         const score1 = parseInt(team1Score) || 0;
         const score2 = parseInt(team2Score) || 0;
@@ -107,13 +122,13 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
                     {getStatusBadge()}
                 </div>
                 {isAdmin && !showEditing && !showForfeiting && match.team1Id && match.team2Id
-                    && (match.status === 'PENDING' || match.status === 'IN_PROGRESS') && (
+                    && match.status !== 'SKIPPED' && (
                     <div className="match-actions">
-                        <button type="button" className="edit-btn" title="Edit score" onClick={() => setIsEditing(true)}>
+                        <button type="button" className="edit-btn" title="Edit score" onClick={handleStartEdit}>
                             <Edit2 size={14} />
                         </button>
                         {onForfeit && (
-                            <button type="button" className="edit-btn" title="Forfeit / Walkover" onClick={() => setIsForfeiting(true)}>
+                            <button type="button" className="edit-btn" title="Forfeit / Walkover" onClick={handleStartForfeit}>
                                 <Flag size={14} />
                             </button>
                         )}

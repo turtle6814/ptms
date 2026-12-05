@@ -4,9 +4,13 @@ import { MatchCard } from './MatchCard/MatchCard';
 import { EliminationBracket } from './EliminationBracket/EliminationBracket';
 import { TournamentTabs } from './TournamentTabs/TournamentTabs';
 import { updateMatchScore, recordForfeit } from '../api';
-import { Event } from '../api/types';
+import { Event, Match } from '../api/types';
 import { getStatusLabel, getStatusColor } from '../utils/eventStatus';
 import { useEventSubscription } from '../hooks/useEventSubscription';
+
+function isPlayedMatch(match?: Match | null): boolean {
+    return match?.status === 'COMPLETED' || match?.status === 'FORFEIT' || match?.status === 'WALKOVER';
+}
 
 interface EventScoringPanelProps {
     event: Event;
@@ -43,9 +47,17 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
 
     const isCompleted = event.status === 'COMPLETED';
     const effectiveCanEdit = canEdit && !isCompleted;
-    const thirdPlaceStatus = event.eliminationBracket?.thirdPlaceMatch?.status;
-    const hasFinishedThirdPlace =
-        thirdPlaceStatus === 'COMPLETED' || thirdPlaceStatus === 'FORFEIT' || thirdPlaceStatus === 'WALKOVER';
+    const bracketHasPlayedMatch = Boolean(
+        event.eliminationBracket && (
+            event.eliminationBracket.rounds.some((r) => r.matches.some(isPlayedMatch))
+            || isPlayedMatch(event.eliminationBracket.thirdPlaceMatch)
+            || isPlayedMatch(event.eliminationBracket.grandFinalGame1)
+            || isPlayedMatch(event.eliminationBracket.grandFinalGame2)
+            || event.eliminationBracket.consolationBracket?.rounds.some((r) => r.matches.some(isPlayedMatch))
+        )
+    );
+    const canEditPoolMatches = effectiveCanEdit && !bracketHasPlayedMatch;
+    const hasFinishedThirdPlace = isPlayedMatch(event.eliminationBracket?.thirdPlaceMatch);
     const showThirdPlace = isCompleted ? hasFinishedThirdPlace : hasThirdPlaceMatch;
     const highlightTop = event.format === 'ROUND_ROBIN_ONLY' ? 0 : (event.advancementPerPool || 2);
 
@@ -92,10 +104,10 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                                                         key={match.id}
                                                         match={match}
                                                         teams={event.teams}
-                                                        isAdmin={effectiveCanEdit}
+                                                        isAdmin={canEditPoolMatches}
                                                         poolTeamIds={pool.teamIds}
-                                                        onScoreUpdate={effectiveCanEdit ? handleScoreUpdate : undefined}
-                                                        onForfeit={effectiveCanEdit ? handleForfeit : undefined}
+                                                        onScoreUpdate={canEditPoolMatches ? handleScoreUpdate : undefined}
+                                                        onForfeit={canEditPoolMatches ? handleForfeit : undefined}
                                                     />
                                                 ))}
                                             </div>
