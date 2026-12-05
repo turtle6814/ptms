@@ -9,6 +9,7 @@ import com.example.backend.auth.service.AuthService;
 import com.example.backend.dto.ApiResponse;
 import com.example.backend.security.RateLimiter;
 import com.example.backend.user.dto.response.UserResponse;
+import com.example.backend.utils.PhoneNumberNormalizer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,7 @@ public class AuthController {
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse<AuthResponse>> signup(@Valid @RequestBody SignupRequest request,
             HttpServletRequest httpRequest) {
-        rateLimiter.allowOrThrow(httpRequest.getRemoteAddr());
+        rateLimiter.allowOrThrow("signup:ip:" + clientIp(httpRequest));
         AuthResponse response = authService.signup(request, LocationResolver.resolveFromHeaders(httpRequest));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
@@ -36,7 +37,11 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest) {
-        rateLimiter.allowOrThrow(httpRequest.getRemoteAddr());
+        rateLimiter.allowOrThrow("login:ip:" + clientIp(httpRequest));
+        String normalizedPhone = PhoneNumberNormalizer.normalize(request.getPhoneNumber());
+        if (normalizedPhone != null && !normalizedPhone.isEmpty()) {
+            rateLimiter.allowOrThrow("login:phone:" + normalizedPhone);
+        }
         AuthResponse response = authService.login(request, LocationResolver.resolveFromHeaders(httpRequest));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -52,5 +57,10 @@ public class AuthController {
             Authentication authentication) {
         UserResponse user = authService.updateProfile(request, authentication.getName());
         return ResponseEntity.ok(ApiResponse.success(user));
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String addr = request.getRemoteAddr();
+        return (addr == null || addr.isBlank()) ? "unknown" : addr;
     }
 }

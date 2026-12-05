@@ -54,12 +54,25 @@ class BaseServiceTest {
     }
 
     @Test
-    void verifyOwnershipPassesWhenUsernameMatchesOwner() {
-        Tournament tournament = Tournament.builder()
-                .owner(User.builder().username("alice").build())
-                .build();
+    void verifyOwnershipPassesWhenOrganizerMatchesOwner() {
+        User alice = User.builder().username("alice").role(Role.ORGANIZER).build();
+        Tournament tournament = Tournament.builder().owner(alice).build();
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
 
         assertDoesNotThrow(() -> service.verifyOwnership(tournament, "alice"));
+    }
+
+    @Test
+    void verifyOwnershipThrowsForbiddenWhenOwnerWasDemotedFromOrganizer() {
+        User demotedUser = User.builder().username("alice").role(Role.USER).build();
+        Tournament tournament = Tournament.builder().owner(demotedUser).build();
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(demotedUser));
+
+        assertThrows(ForbiddenException.class, () -> service.verifyOwnership(tournament, "alice"));
+
+        User demotedReferee = User.builder().username("alice").role(Role.REFEREE).build();
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(demotedReferee));
+        assertThrows(ForbiddenException.class, () -> service.verifyOwnership(tournament, "alice"));
     }
 
     @Test

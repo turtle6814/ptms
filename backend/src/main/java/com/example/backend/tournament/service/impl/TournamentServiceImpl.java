@@ -53,6 +53,9 @@ public class TournamentServiceImpl extends BaseService<Tournament, UUID, Tournam
     public PageResponse<TournamentResponse> getTournaments(String search, Pageable pageable, String username) {
         User actor = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+        if (actor.getRole() != Role.ORGANIZER && actor.getRole() != Role.ADMIN) {
+            throw new ForbiddenException("Only organizers or admins can view managed tournaments");
+        }
         String pattern = (search == null || search.isBlank()) ? "" : "%" + search.trim().toLowerCase() + "%";
         Page<Tournament> page = actor.getRole() == Role.ADMIN
                 ? tournamentRepository.findAllFiltered(pattern, pageable)

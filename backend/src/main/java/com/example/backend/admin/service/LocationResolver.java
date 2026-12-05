@@ -70,10 +70,8 @@ public final class LocationResolver {
         if (request == null) {
             return null;
         }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (hasText(forwarded)) {
-            return forwarded.split(",")[0].trim();
-        }
+        // Rely on request.getRemoteAddr(), which Tomcat's RemoteIpValve resolves from
+        // trusted internal proxies while ignoring spoofed client X-Forwarded-For prefixes.
         return request.getRemoteAddr();
     }
 
