@@ -15,3 +15,9 @@ testsprite_out.log
 
 # Superpowers planning docs (not pushed)
 docs/
+
+# Local MCP config & root dependencies
+.mcp.json
+/node_modules/
+/package.json
+/package-lock.json
