@@ -230,7 +230,7 @@ export function EventSetup() {
                         <div className="section-header">
                             <h2>Scoring Rules</h2>
                         </div>
-                        <div className="pools-grid">
+                        <div className="pools-grid scoring-rules-grid">
                             <ScoreRulesGroup title="Pool Play" rules={poolRules} onChange={setPoolRules} disabled={loading} />
                             {format !== 'ROUND_ROBIN_ONLY' && (
                                 <ScoreRulesGroup title="Playoffs" rules={playoffRules} onChange={setPlayoffRules} disabled={loading} />
@@ -354,9 +354,9 @@ function ScoreRulesGroup({ title, rules, onChange, disabled }: {
             <div className="pool-header">
                 <h3>{title}</h3>
             </div>
-            <div className="teams-list">
+            <div className="teams-list scoring-rules-list">
                 <div className="team-input-row">
-                    <span className="team-number">Target</span>
+                    <span className="rule-label">Target</span>
                     <input
                         type="number"
                         min="1"
@@ -366,7 +366,7 @@ function ScoreRulesGroup({ title, rules, onChange, disabled }: {
                     />
                 </div>
                 <div className="team-input-row">
-                    <span className="team-number">Cap</span>
+                    <span className="rule-label">Cap</span>
                     <input
                         type="number"
                         min="1"
@@ -375,14 +375,15 @@ function ScoreRulesGroup({ title, rules, onChange, disabled }: {
                         disabled={disabled}
                     />
                 </div>
-                <label className="team-input-row">
+                <label className={`rule-checkbox-row${disabled ? ' is-disabled' : ''}`}>
                     <input
                         type="checkbox"
+                        className="rule-checkbox"
                         checked={rules.winByTwo}
                         onChange={(e) => onChange({ ...rules, winByTwo: e.target.checked })}
                         disabled={disabled}
                     />
-                    <span>Win by two</span>
+                    <span className="rule-checkbox-label">Win by two</span>
                 </label>
             </div>
         </div>
