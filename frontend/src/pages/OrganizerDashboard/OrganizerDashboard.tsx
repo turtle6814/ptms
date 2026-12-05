@@ -14,7 +14,7 @@ import {
 import { Event, OrganizerDashboard as OrganizerDashboardData } from '../../api/types';
 import { getStatusLabel, getStatusColor } from '../../utils/eventStatus';
 import { useAuth } from '../../context/useAuth';
-import { Share2, Users, ChevronDown, Calendar, Trophy, Activity, CheckCircle2 } from 'lucide-react';
+import { Share2, Users, ChevronDown, ChevronRight, ArrowLeft, Calendar, Trophy, Activity, CheckCircle2 } from 'lucide-react';
 import './OrganizerDashboard.css';
 
 export function OrganizerDashboard() {
@@ -51,16 +51,10 @@ export function OrganizerDashboard() {
         let cancelled = false;
         const init = async () => {
             setLoading(true);
-            const data = await loadDashboard();
+            await loadDashboard();
             if (cancelled) return;
             if (eventId) {
                 await loadSelectedEvent(eventId);
-                if (data) {
-                    const parent = data.tournaments.find(item => item.events.some(e => e.id === eventId));
-                    if (parent) {
-                        setExpandedTournaments(prev => new Set(prev).add(parent.tournament.id));
-                    }
-                }
             } else {
                 setSelectedEvent(null);
             }
@@ -94,6 +88,10 @@ export function OrganizerDashboard() {
         setSearchParams({ id });
     };
 
+    const handleBackToOverview = () => {
+        setSearchParams({});
+    };
+
     const toggleTournamentExpand = (tournamentId: string) => {
         setExpandedTournaments(prev => {
             const next = new Set(prev);
@@ -107,12 +105,13 @@ export function OrganizerDashboard() {
     };
 
     const tournamentGroups = dashboard?.tournaments ?? [];
+    const tournamentsWithEvents = tournamentGroups.filter(group => group.events.length > 0);
 
     if (loading) {
         return (
             <div className="admin-page">
                 <Header />
-                <main className="admin-content">
+                <main className="organizer-content">
                     <LoadingState message="Loading organizer workspace..." />
                 </main>
             </div>
@@ -123,111 +122,47 @@ export function OrganizerDashboard() {
         <div className="admin-page">
             <Header />
 
-            <main className="admin-content">
-                <aside className="tournaments-sidebar">
-                    <div className="sidebar-header">
-                        <h2>Tournaments</h2>
-                        <Link to="/tournaments" className="manage-events-btn" title="Manage tournaments">
-                            <Calendar size={16} />
-                        </Link>
-                    </div>
-
-                    {tournamentGroups.length === 0 ? (
-                        <EmptyState
-                            className="empty-state--compact"
-                            description="No tournaments yet"
-                            action={
-                                <Link to="/tournaments" className="create-link">Create your first tournament</Link>
-                            }
-                        />
-                    ) : (
-                        <ul className="event-list">
-                            {tournamentGroups.map(({ tournament, events }) => (
-                                <li key={tournament.id} className="event-item">
-                                    <button
-                                        className={`event-header-btn ${expandedTournaments.has(tournament.id) ? 'expanded' : ''}`}
-                                        onClick={() => toggleTournamentExpand(tournament.id)}
-                                    >
-                                        <ChevronDown
-                                            size={16}
-                                            className={`expand-icon ${expandedTournaments.has(tournament.id) ? 'rotated' : ''}`}
-                                        />
-                                        <span className="event-name">{tournament.name}</span>
-                                        <span className="tournament-count">{events.length}</span>
-                                    </button>
-
-                                    {expandedTournaments.has(tournament.id) && (
-                                        <ul className="tournament-dropdown">
-                                            {events.length === 0 ? (
-                                                <li className="no-tournaments">
-                                                    <Link to={`/setup?tournamentId=${tournament.id}`}>+ Add event</Link>
-                                                </li>
-                                            ) : (
-                                                events.map(e => (
-                                                    <li
-                                                        key={e.id}
-                                                        className={`tournament-item ${selectedEvent?.id === e.id ? 'active' : ''}`}
-                                                    >
-                                                        <button
-                                                            className="tournament-select-btn"
-                                                            onClick={() => handleSelectEvent(e.id)}
-                                                        >
-                                                            <span className="tournament-name">{e.name}</span>
-                                                            <span className={`tournament-status ${getStatusColor(e.status)}`}>
-                                                                {getStatusLabel(e.status)}
-                                                            </span>
-                                                        </button>
-                                                    </li>
-                                                ))
-                                            )}
-                                        </ul>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </aside>
-
-                <div className="tournament-detail">
-                    {!selectedEvent ? (
-                        <div className="organizer-overview">
-                            {dashboard && (
-                                <div className="organizer-kpi-grid">
-                                    <div className="organizer-kpi-card">
-                                        <span className="kpi-icon"><Calendar size={18} /></span>
-                                        <div>
-                                            <span className="kpi-label">Tournaments</span>
-                                            <strong className="kpi-value">{dashboard.totalTournaments}</strong>
-                                        </div>
-                                    </div>
-                                    <div className="organizer-kpi-card">
-                                        <span className="kpi-icon"><Trophy size={18} /></span>
-                                        <div>
-                                            <span className="kpi-label">Active / Total Events</span>
-                                            <strong className="kpi-value">{dashboard.activeEvents} / {dashboard.totalEvents}</strong>
-                                        </div>
-                                    </div>
-                                    <div className="organizer-kpi-card">
-                                        <span className="kpi-icon"><CheckCircle2 size={18} /></span>
-                                        <div>
-                                            <span className="kpi-label">Completed Matches</span>
-                                            <strong className="kpi-value">{dashboard.completedMatches} / {dashboard.totalMatches}</strong>
-                                        </div>
-                                    </div>
-                                    <div className="organizer-kpi-card">
-                                        <span className="kpi-icon"><Activity size={18} /></span>
-                                        <div>
-                                            <span className="kpi-label">Teams / Referees</span>
-                                            <strong className="kpi-value">{dashboard.totalTeams} / {dashboard.assignedRefereesCount}</strong>
-                                        </div>
+            <main className="organizer-content">
+                {!selectedEvent ? (
+                    <div className="organizer-overview">
+                        {dashboard && (
+                            <div className="organizer-kpi-grid">
+                                <div className="organizer-kpi-card">
+                                    <span className="kpi-icon"><Calendar size={18} /></span>
+                                    <div>
+                                        <span className="kpi-label">Tournaments</span>
+                                        <strong className="kpi-value">{dashboard.totalTournaments}</strong>
                                     </div>
                                 </div>
-                            )}
+                                <div className="organizer-kpi-card">
+                                    <span className="kpi-icon"><Trophy size={18} /></span>
+                                    <div>
+                                        <span className="kpi-label">Active / Total Events</span>
+                                        <strong className="kpi-value">{dashboard.activeEvents} / {dashboard.totalEvents}</strong>
+                                    </div>
+                                </div>
+                                <div className="organizer-kpi-card">
+                                    <span className="kpi-icon"><CheckCircle2 size={18} /></span>
+                                    <div>
+                                        <span className="kpi-label">Completed Matches</span>
+                                        <strong className="kpi-value">{dashboard.completedMatches} / {dashboard.totalMatches}</strong>
+                                    </div>
+                                </div>
+                                <div className="organizer-kpi-card">
+                                    <span className="kpi-icon"><Activity size={18} /></span>
+                                    <div>
+                                        <span className="kpi-label">Teams / Referees</span>
+                                        <strong className="kpi-value">{dashboard.totalTeams} / {dashboard.assignedRefereesCount}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
+                        {tournamentsWithEvents.length === 0 ? (
                             <EmptyState
                                 className="empty-state--fill"
-                                title="Select an event"
-                                description="Choose an event from the sidebar to enter scores, or go to Tournaments to create one"
+                                title="No events yet"
+                                description="Create a tournament and add events to start entering scores"
                                 action={
                                     <Link to="/tournaments" className="create-btn-large">
                                         <Calendar size={20} />
@@ -235,8 +170,92 @@ export function OrganizerDashboard() {
                                     </Link>
                                 }
                             />
-                        </div>
-                    ) : (
+                        ) : (
+                            <section className="organizer-tournaments-section">
+                                <div className="organizer-section-header">
+                                    <div>
+                                        <h2>Select an event</h2>
+                                        <p>Expand a tournament below to choose an event and enter scores.</p>
+                                    </div>
+                                    <Link to="/tournaments" className="organizer-manage-link">
+                                        <Calendar size={16} />
+                                        Manage Tournaments
+                                    </Link>
+                                </div>
+
+                                <ul className="organizer-accordion-list">
+                                    {tournamentsWithEvents.map(({ tournament, events }) => {
+                                        const isExpanded = expandedTournaments.has(tournament.id);
+                                        return (
+                                            <li key={tournament.id} className="organizer-accordion-item">
+                                                <button
+                                                    type="button"
+                                                    className={`organizer-accordion-trigger ${isExpanded ? 'expanded' : ''}`}
+                                                    onClick={() => toggleTournamentExpand(tournament.id)}
+                                                    aria-expanded={isExpanded}
+                                                >
+                                                    <ChevronDown
+                                                        size={18}
+                                                        className={`expand-icon ${isExpanded ? 'rotated' : ''}`}
+                                                    />
+                                                    <div className="organizer-accordion-title">
+                                                        <span className="organizer-tournament-name">{tournament.name}</span>
+                                                        {(tournament.startDate || tournament.endDate) && (
+                                                            <span className="organizer-tournament-dates">
+                                                                {tournament.startDate || 'TBD'}
+                                                                {tournament.endDate ? ` – ${tournament.endDate}` : ''}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <span className="organizer-event-count">
+                                                        {events.length} event{events.length !== 1 ? 's' : ''}
+                                                    </span>
+                                                </button>
+
+                                                {isExpanded && (
+                                                    <ul className="organizer-events-dropdown">
+                                                        {events.map(e => (
+                                                            <li key={e.id} className="organizer-event-row">
+                                                                <button
+                                                                    type="button"
+                                                                    className="organizer-event-row-btn"
+                                                                    onClick={() => handleSelectEvent(e.id)}
+                                                                >
+                                                                    <div className="organizer-event-row-info">
+                                                                        <span className="organizer-event-row-name">{e.name}</span>
+                                                                        <div className="organizer-event-row-meta">
+                                                                            <span className={`tournament-status ${getStatusColor(e.status)}`}>
+                                                                                {getStatusLabel(e.status)}
+                                                                            </span>
+                                                                            <span className="organizer-event-stat">
+                                                                                {e.poolCount} pools · {e.teamCount} teams · {e.completedMatchCount}/{e.matchCount} matches
+                                                                            </span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <ChevronRight size={18} className="organizer-event-arrow" />
+                                                                </button>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </section>
+                        )}
+                    </div>
+                ) : (
+                    <div className="organizer-scoring-view">
+                        <button
+                            type="button"
+                            className="organizer-back-btn"
+                            onClick={handleBackToOverview}
+                        >
+                            <ArrowLeft size={16} />
+                            Back to Tournaments
+                        </button>
+
                         <EventScoringPanel
                             key={selectedEvent.id}
                             event={selectedEvent}
@@ -264,8 +283,8 @@ export function OrganizerDashboard() {
                                 </>
                             ) : undefined}
                         />
-                    )}
-                </div>
+                    </div>
+                )}
             </main>
 
             {/* Share Modal */}
