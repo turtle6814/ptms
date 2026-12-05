@@ -6,12 +6,15 @@ import com.example.backend.enums.MatchType;
 import com.example.backend.event.dto.response.BracketRoundResponse;
 import com.example.backend.event.dto.response.EliminationBracketResponse;
 import com.example.backend.event.dto.response.EventResponse;
+import com.example.backend.event.dto.response.EventSummaryResponse;
 import com.example.backend.event.dto.response.PoolResponse;
 import com.example.backend.event.dto.response.TeamResponse;
 import com.example.backend.event.entity.Event;
 import com.example.backend.event.entity.Pool;
 import com.example.backend.event.entity.PoolEntry;
 import com.example.backend.event.entity.Team;
+import com.example.backend.event.repository.PoolRepository;
+import com.example.backend.event.repository.TeamRepository;
 import com.example.backend.match.dto.response.MatchResponse;
 import com.example.backend.match.entity.Match;
 import com.example.backend.match.repository.MatchRepository;
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -29,8 +33,32 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class EventMapper {
 
+    private static final Set<MatchStatus> PLAYED_STATUSES = Set.of(
+            MatchStatus.COMPLETED, MatchStatus.FORFEIT, MatchStatus.WALKOVER);
+
     private final ModelMapper modelMapper;
     private final MatchRepository matchRepository;
+    private final PoolRepository poolRepository;
+    private final TeamRepository teamRepository;
+
+    public EventSummaryResponse toSummaryResponse(Event event) {
+        return EventSummaryResponse.builder()
+                .id(event.getId())
+                .tournamentId(event.getTournament() != null ? event.getTournament().getId() : null)
+                .tournamentName(event.getTournament() != null ? event.getTournament().getName() : null)
+                .name(event.getName())
+                .status(event.getStatus() != null ? event.getStatus().name() : null)
+                .format(event.getFormat() != null ? event.getFormat().name() : null)
+                .advancementPerPool(event.getAdvancementPerPool())
+                .wildcardCount(event.getWildcardCount())
+                .poolCount(poolRepository.countByEventId(event.getId()))
+                .teamCount(teamRepository.countByEventId(event.getId()))
+                .matchCount(matchRepository.countByEventIdAndStatusNot(event.getId(), MatchStatus.SKIPPED))
+                .completedMatchCount(matchRepository.countByEventIdAndStatusIn(event.getId(), PLAYED_STATUSES))
+                .createdAt(event.getCreatedAt())
+                .updatedAt(event.getUpdatedAt())
+                .build();
+    }
 
     public EventResponse toResponse(Event event) {
         EventResponse response = modelMapper.map(event, EventResponse.class);

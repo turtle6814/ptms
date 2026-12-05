@@ -3,11 +3,14 @@ import { PoolStandings } from './PoolStandings/PoolStandings';
 import { MatchCard } from './MatchCard/MatchCard';
 import { EliminationBracket } from './EliminationBracket/EliminationBracket';
 import { TournamentTabs } from './TournamentTabs/TournamentTabs';
-import { getEventById, updateMatchScore, recordForfeit } from '../api';
-import { Event } from '../api/types';
+import { updateMatchScore, recordForfeit } from '../api';
+import { Event, Match } from '../api/types';
 import { getStatusLabel, getStatusColor } from '../utils/eventStatus';
-import { RefreshCw } from 'lucide-react';
 import { useEventSubscription } from '../hooks/useEventSubscription';
+
+function isPlayedMatch(match?: Match | null): boolean {
+    return match?.status === 'COMPLETED' || match?.status === 'FORFEIT' || match?.status === 'WALKOVER';
+}
 
 interface EventScoringPanelProps {
     event: Event;
@@ -17,30 +20,46 @@ interface EventScoringPanelProps {
 }
 
 export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions }: EventScoringPanelProps) {
-    const [hasThirdPlaceMatch, setHasThirdPlaceMatch] = useState(false);
+    const [hasThirdPlaceMatch, setHasThirdPlaceMatch] = useState(Boolean(event.eliminationBracket?.thirdPlaceMatch));
+    const [actionError, setActionError] = useState<string | null>(null);
 
     useEventSubscription(event, onEventUpdate);
 
-    const handleRefresh = async () => {
-        const response = await getEventById(event.id);
-        if (response.success) {
-            onEventUpdate(response.data);
-        }
-    };
-
     const handleScoreUpdate = async (matchId: string, team1Score: number, team2Score: number) => {
-        const response = await updateMatchScore(event.id, { matchId, team1Score, team2Score });
+        setActionError(null);
+        const response = await updateMatchScore(event.id, matchId, { team1Score, team2Score });
         if (response.success) {
             onEventUpdate(response.data);
+        } else {
+            setActionError(response.error);
         }
     };
 
     const handleForfeit = async (matchId: string, winnerId: string, status: 'FORFEIT' | 'WALKOVER') => {
+        setActionError(null);
         const response = await recordForfeit(event.id, matchId, { winnerId, status });
         if (response.success) {
             onEventUpdate(response.data);
+        } else {
+            setActionError(response.error);
         }
     };
+
+    const isCompleted = event.status === 'COMPLETED';
+    const effectiveCanEdit = canEdit && !isCompleted;
+    const bracketHasPlayedMatch = Boolean(
+        event.eliminationBracket && (
+            event.eliminationBracket.rounds.some((r) => r.matches.some(isPlayedMatch))
+            || isPlayedMatch(event.eliminationBracket.thirdPlaceMatch)
+            || isPlayedMatch(event.eliminationBracket.grandFinalGame1)
+            || isPlayedMatch(event.eliminationBracket.grandFinalGame2)
+            || event.eliminationBracket.consolationBracket?.rounds.some((r) => r.matches.some(isPlayedMatch))
+        )
+    );
+    const canEditPoolMatches = effectiveCanEdit && !bracketHasPlayedMatch;
+    const hasFinishedThirdPlace = isPlayedMatch(event.eliminationBracket?.thirdPlaceMatch);
+    const showThirdPlace = isCompleted ? hasFinishedThirdPlace : hasThirdPlaceMatch;
+    const highlightTop = event.format === 'ROUND_ROBIN_ONLY' ? 0 : (event.advancementPerPool || 2);
 
     return (
         <>
@@ -51,13 +70,14 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                         {getStatusLabel(event.status)}
                     </span>
                 </div>
-                <div className="header-actions">
-                    <button className="action-btn refresh" onClick={handleRefresh}>
-                        <RefreshCw size={16} />
-                    </button>
-                    {headerActions}
-                </div>
+                {headerActions && (
+                    <div className="header-actions">
+                        {headerActions}
+                    </div>
+                )}
             </div>
+
+            {actionError && <p className="error-message" style={{ marginBottom: '1rem' }}>{actionError}</p>}
 
             <TournamentTabs
                 hasPoolPlay={event.pools.length > 0}
@@ -72,7 +92,7 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                                         <PoolStandings
                                             poolName={pool.name}
                                             standings={pool.standings}
-                                            highlightTop={2}
+                                            highlightTop={highlightTop}
                                             showQualifyBadge={false}
                                         />
 
@@ -84,10 +104,10 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                                                         key={match.id}
                                                         match={match}
                                                         teams={event.teams}
-                                                        isAdmin={canEdit}
+                                                        isAdmin={canEditPoolMatches}
                                                         poolTeamIds={pool.teamIds}
-                                                        onScoreUpdate={handleScoreUpdate}
-                                                        onForfeit={handleForfeit}
+                                                        onScoreUpdate={canEditPoolMatches ? handleScoreUpdate : undefined}
+                                                        onForfeit={canEditPoolMatches ? handleForfeit : undefined}
                                                     />
                                                 ))}
                                             </div>
@@ -103,11 +123,11 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                                 <EliminationBracket
                                     bracket={event.eliminationBracket}
                                     teams={event.teams}
-                                    isAdmin={canEdit}
-                                    hasThirdPlaceMatch={hasThirdPlaceMatch}
-                                    onThirdPlaceToggle={setHasThirdPlaceMatch}
-                                    onScoreUpdate={handleScoreUpdate}
-                                    onForfeit={handleForfeit}
+                                    isAdmin={effectiveCanEdit}
+                                    hasThirdPlaceMatch={showThirdPlace}
+                                    onThirdPlaceToggle={effectiveCanEdit ? setHasThirdPlaceMatch : undefined}
+                                    onScoreUpdate={effectiveCanEdit ? handleScoreUpdate : undefined}
+                                    onForfeit={effectiveCanEdit ? handleForfeit : undefined}
                                 />
                             ) : (
                                 <div className="empty-bracket-message">

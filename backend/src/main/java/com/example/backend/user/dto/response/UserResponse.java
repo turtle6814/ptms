@@ -11,5 +11,8 @@ public class UserResponse {
     private String username;
     private String phoneNumber;
     private Role role;
+    private String country;
+    private String city;
+    private LocalDateTime lastActiveAt;
     private LocalDateTime createdAt;
 }

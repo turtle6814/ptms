@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Calendar, Trophy, Plus, Trash2, Edit2, X, Check } from 'lucide-react';
-import { Tournament, Event } from '../../api/types';
+import { Tournament, EventSummary } from '../../api/types';
 import { getTournamentById, updateTournament, getTournamentEvents, deleteEvent, deleteTournament } from '../../api';
 import { Header } from '../../components/Header/Header';
 import { LoadingState } from '../../components/LoadingState/LoadingState';
@@ -18,11 +18,13 @@ export function TournamentDetailPage() {
     const navigate = useNavigate();
 
     const [tournament, setTournament] = useState<Tournament | null>(null);
-    const [events, setEvents] = useState<Event[]>([]);
+    const [events, setEvents] = useState<EventSummary[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
     const [editName, setEditName] = useState('');
     const [editDescription, setEditDescription] = useState('');
+    const [editStartDate, setEditStartDate] = useState('');
+    const [editEndDate, setEditEndDate] = useState('');
     const [editError, setEditError] = useState('');
 
     const editNameOverLimit = editName.length > NAME_MAX_LENGTH;
@@ -42,6 +44,8 @@ export function TournamentDetailPage() {
                 setTournament(tournamentRes.data);
                 setEditName(tournamentRes.data.name);
                 setEditDescription(tournamentRes.data.description || '');
+                setEditStartDate(tournamentRes.data.startDate || '');
+                setEditEndDate(tournamentRes.data.endDate || '');
             }
             if (eventsRes.success && eventsRes.data) {
                 setEvents(eventsRes.data);
@@ -63,7 +67,9 @@ export function TournamentDetailPage() {
 
         const result = await updateTournament(tournamentId, {
             name: editName.trim(),
-            description: editDescription.trim() || undefined,
+            description: editDescription.trim(),
+            startDate: editStartDate || undefined,
+            endDate: editEndDate || undefined,
         });
 
         if (result.success) {
@@ -153,9 +159,34 @@ export function TournamentDetailPage() {
                                     maxLength={DESCRIPTION_MAX_LENGTH}
                                 />
                                 <CharacterCounter current={editDescription.length} max={DESCRIPTION_MAX_LENGTH} />
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.5rem' }}>
+                                    <input
+                                        type="date"
+                                        value={editStartDate}
+                                        onChange={e => setEditStartDate(e.target.value)}
+                                        aria-label="Start Date"
+                                    />
+                                    <input
+                                        type="date"
+                                        value={editEndDate}
+                                        min={editStartDate || undefined}
+                                        onChange={e => setEditEndDate(e.target.value)}
+                                        aria-label="End Date"
+                                    />
+                                </div>
                                 {editError && <p className="error-message">{editError}</p>}
                                 <div className="edit-actions">
-                                    <button className="btn-icon btn-cancel" onClick={() => { setIsEditing(false); setEditError(''); }}>
+                                    <button
+                                        className="btn-icon btn-cancel"
+                                        onClick={() => {
+                                            setEditName(tournament.name);
+                                            setEditDescription(tournament.description || '');
+                                            setEditStartDate(tournament.startDate || '');
+                                            setEditEndDate(tournament.endDate || '');
+                                            setIsEditing(false);
+                                            setEditError('');
+                                        }}
+                                    >
                                         <X size={18} />
                                     </button>
                                     <button
@@ -176,6 +207,12 @@ export function TournamentDetailPage() {
                                         <Trophy size={16} />
                                         {events.length} event{events.length !== 1 ? 's' : ''}
                                     </span>
+                                    {(tournament.startDate || tournament.endDate) && (
+                                        <span className="tournament-count">
+                                            <Calendar size={16} />
+                                            {tournament.startDate || 'TBD'} {tournament.endDate ? `– ${tournament.endDate}` : ''}
+                                        </span>
+                                    )}
                                 </div>
                             </>
                         )}
@@ -222,7 +259,7 @@ export function TournamentDetailPage() {
                         <div className="tournaments-grid">
                             {events.map(event => (
                                 <div key={event.id} className="tournament-card">
-                                    <Link to={`/admin?id=${event.id}`} className="tournament-card-content">
+                                    <Link to={`/organizer?id=${event.id}`} className="tournament-card-content">
                                         <div className="tournament-info">
                                             <h3 title={event.name}>{event.name}</h3>
                                             <div className="tournament-meta">
@@ -230,10 +267,10 @@ export function TournamentDetailPage() {
                                                     {getStatusLabel(event.status)}
                                                 </span>
                                                 <span className="team-count">
-                                                    {event.teams.length} teams
+                                                    {event.teamCount} teams
                                                 </span>
                                                 <span className="pool-count">
-                                                    {event.pools.length} pools
+                                                    {event.poolCount} pools
                                                 </span>
                                             </div>
                                         </div>

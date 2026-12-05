@@ -7,6 +7,7 @@ import com.example.backend.enums.EventFormat;
 import com.example.backend.enums.EventStatus;
 import com.example.backend.enums.MatchStatus;
 import com.example.backend.enums.MatchType;
+import com.example.backend.enums.Role;
 import com.example.backend.event.dto.response.PoolStandingResponse;
 import com.example.backend.event.entity.Event;
 import com.example.backend.event.entity.Pool;
@@ -16,6 +17,7 @@ import com.example.backend.event.repository.EventRefereeRepository;
 import com.example.backend.event.repository.EventRepository;
 import com.example.backend.event.repository.PoolRepository;
 import com.example.backend.exception.ForbiddenException;
+import com.example.backend.exception.NotFoundException;
 import com.example.backend.exception.ValidationException;
 import com.example.backend.match.dto.request.ForfeitRequest;
 import com.example.backend.match.dto.response.MatchResponse;
@@ -47,6 +49,7 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
     private final EventRepository eventRepository;
     private final BracketSlotSourceRepository bracketSlotSourceRepository;
     private final EventRefereeRepository eventRefereeRepository;
+    private final UserRepository userRepository;
     private final MatchMapper matchMapper;
 
     public MatchServiceImpl(MatchRepository matchRepository, PoolRepository poolRepository,
@@ -59,41 +62,71 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         this.eventRepository = eventRepository;
         this.bracketSlotSourceRepository = bracketSlotSourceRepository;
         this.eventRefereeRepository = eventRefereeRepository;
+        this.userRepository = userRepository;
         this.matchMapper = matchMapper;
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public MatchResponse getMatchById(UUID eventId, UUID matchId) {
+        Match match = findMatchInEvent(eventId, matchId);
+        return matchMapper.toResponse(match);
+    }
+
+    @Override
     @Transactional
-    public MatchResponse updateScore(UUID matchId, ScoreUpdateRequest request, String username) {
-        Match match = findByIdOrThrow(matchId);
+    public MatchResponse updateScore(UUID eventId, UUID matchId, ScoreUpdateRequest request, String username) {
+        Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
+        requireEventNotCompleted(match);
 
+        if (match.getStatus() == MatchStatus.SKIPPED) {
+            throw new ValidationException("Cannot score a skipped match");
+        }
+        if (match.getTeam1() == null || match.getTeam2() == null) {
+            throw new ValidationException("Cannot record a score before both teams are set");
+        }
         if (request.getTeam1Score() == null || request.getTeam2Score() == null) {
             throw new ValidationException("Both scores are required");
         }
         com.example.backend.validation.ScoreRules.validate(match, request.getTeam1Score(), request.getTeam2Score());
 
+        Team newWinner = request.getTeam1Score() > request.getTeam2Score() ? match.getTeam1() : match.getTeam2();
+        boolean wasFinished = match.getStatus().isFinished();
+        boolean winnerChanged = match.getWinner() != null && !match.getWinner().getId().equals(newWinner.getId());
+        requireEditableMatch(match, winnerChanged);
+
         match.setTeam1Score(request.getTeam1Score());
         match.setTeam2Score(request.getTeam2Score());
         match.setStatus(MatchStatus.COMPLETED);
-        match.setWinner(request.getTeam1Score() > request.getTeam2Score() ? match.getTeam1() : match.getTeam2());
+        match.setWinner(newWinner);
 
         matchRepository.saveAndFlush(match);
-        advanceTournamentState(match);
+        advanceTournamentState(match, wasFinished, winnerChanged);
 
         return matchMapper.toResponse(match);
     }
 
     @Override
     @Transactional
-    public MatchResponse updateRules(UUID matchId, ScoreRules request, String username) {
-        Match match = findByIdOrThrow(matchId);
+    public MatchResponse updateRules(UUID eventId, UUID matchId, ScoreRules request, String username) {
+        Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
+        requireEventNotCompleted(match);
 
         if (match.getStatus().isFinished()) {
             throw new ValidationException("Cannot change scoring rules after a match has a result");
+        }
+
+        int nextTarget = request.getTargetScore() != null ? request.getTargetScore() : match.getTargetScore();
+        int nextCap = request.getScoreCap() != null ? request.getScoreCap() : match.getScoreCap();
+        if (nextTarget < 1) {
+            throw new ValidationException("Target score must be at least 1");
+        }
+        if (nextCap < nextTarget) {
+            throw new ValidationException("Score cap must be greater than or equal to target score");
         }
 
         if (request.getTargetScore() != null) {
@@ -112,11 +145,15 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
 
     @Override
     @Transactional
-    public MatchResponse recordForfeit(UUID matchId, ForfeitRequest request, String username) {
-        Match match = findByIdOrThrow(matchId);
+    public MatchResponse recordForfeit(UUID eventId, UUID matchId, ForfeitRequest request, String username) {
+        Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
+        requireEventNotCompleted(match);
 
+        if (match.getStatus() == MatchStatus.SKIPPED) {
+            throw new ValidationException("Cannot record a forfeit on a skipped match");
+        }
         if (match.getTeam1() == null || match.getTeam2() == null) {
             throw new ValidationException("Cannot record a forfeit before both teams are set");
         }
@@ -133,22 +170,62 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
             throw new ValidationException("Winner must be one of the two teams in this match");
         }
 
+        boolean wasFinished = match.getStatus().isFinished();
+        boolean winnerChanged = match.getWinner() != null && !match.getWinner().getId().equals(winnerTeam.getId());
+        requireEditableMatch(match, winnerChanged);
+
         match.setWinner(winnerTeam);
         match.setStatus(request.getStatus());
         match.setTeam1Score(null);
         match.setTeam2Score(null);
 
         matchRepository.saveAndFlush(match);
-        advanceTournamentState(match);
+        advanceTournamentState(match, wasFinished, winnerChanged);
 
         return matchMapper.toResponse(match);
     }
 
-    private void advanceTournamentState(Match match) {
+    private Match findMatchInEvent(UUID eventId, UUID matchId) {
+        Match match = findByIdOrThrow(matchId);
+        if (match.getEvent() == null || !match.getEvent().getId().equals(eventId)) {
+            throw new NotFoundException("Match not found in this event");
+        }
+        return match;
+    }
+
+    private void requireEventNotCompleted(Match match) {
+        if (match.getEvent() != null && match.getEvent().getStatus() == EventStatus.COMPLETED) {
+            throw new ValidationException("Cannot edit matches after an event is completed");
+        }
+    }
+
+    private void requireEditableMatch(Match match, boolean winnerChanged) {
+        if (match.getMatchType() == MatchType.POOL) {
+            boolean bracketStarted = matchRepository.findByEventIdAndMatchType(match.getEvent().getId(), MatchType.BRACKET)
+                    .stream()
+                    .anyMatch(m -> m.getStatus().isFinished());
+            if (bracketStarted) {
+                throw new ValidationException("Cannot edit pool matches after elimination matches have been played");
+            }
+        } else if (match.getMatchType() == MatchType.BRACKET && winnerChanged && hasFinishedDownstreamMatch(match)) {
+            throw new ValidationException("Cannot change the winner after a subsequent bracket match has been played");
+        }
+    }
+
+    private boolean hasFinishedDownstreamMatch(Match match) {
+        Match winnerNext = match.getWinnerNextMatch();
+        if (winnerNext != null && winnerNext.getStatus().isFinished()) {
+            return true;
+        }
+        Match loserNext = match.getLoserNextMatch();
+        return loserNext != null && loserNext.getStatus().isFinished();
+    }
+
+    private void advanceTournamentState(Match match, boolean wasFinished, boolean winnerChanged) {
         try {
             if (match.getMatchType() == MatchType.POOL) {
                 checkAndAdvancePoolWinners(match.getPool());
-            } else if (match.getMatchType() == MatchType.BRACKET) {
+            } else if (match.getMatchType() == MatchType.BRACKET && (!wasFinished || winnerChanged)) {
                 advanceInBracket(match);
             }
 
@@ -172,7 +249,10 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         if (isOwner) {
             return;
         }
-        boolean isAssignedReferee = eventRefereeRepository
+        boolean hasRefereeRole = userRepository.findByUsername(username)
+                .map(user -> user.getRole() == Role.REFEREE)
+                .orElse(false);
+        boolean isAssignedReferee = hasRefereeRole && eventRefereeRepository
                 .existsByEventIdAndRefereeUsername(match.getEvent().getId(), username);
         if (!isAssignedReferee) {
             throw new ForbiddenException("You do not have permission to update this match");
@@ -359,9 +439,10 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
                     .filter(m -> m.getMatchType() == MatchType.BRACKET)
                     .toList();
 
-            // Exclude the 3rd place match (optional) from the completion check: the terminal
-            // match (nothing to advance to) that is a loser-edge target, same structural rule
-            // used to identify it for display.
+            // Exclude the optional WINNERS 3rd-place match from the completion check: the terminal
+            // WINNERS match (nothing to advance to) that is a loser-edge target. Filtering to
+            // WINNERS avoids mistaking a 1-match Series A/B consolation (LOSERS) final for an
+            // optional 3rd-place match.
             Set<UUID> loserEdgeTargetIds = eliminationMatches.stream()
                     .map(Match::getLoserNextMatch)
                     .filter(m -> m != null)
@@ -369,12 +450,24 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
                     .collect(Collectors.toSet());
 
             boolean allComplete = eliminationMatches.stream()
-                    .filter(m -> !(m.getWinnerNextMatch() == null && loserEdgeTargetIds.contains(m.getId())))
+                    .filter(m -> !isOptionalThirdPlaceMatch(m, loserEdgeTargetIds))
                     .allMatch(m -> m.getStatus().isFinished());
 
             if (allComplete && !eliminationMatches.isEmpty()) {
+                eliminationMatches.stream()
+                        .filter(m -> isOptionalThirdPlaceMatch(m, loserEdgeTargetIds) && !m.getStatus().isFinished())
+                        .forEach(thirdPlace -> {
+                            thirdPlace.setStatus(MatchStatus.SKIPPED);
+                            matchRepository.save(thirdPlace);
+                        });
                 event.setStatus(EventStatus.COMPLETED);
             }
         }
+    }
+
+    private boolean isOptionalThirdPlaceMatch(Match match, Set<UUID> loserEdgeTargetIds) {
+        return match.getBracketType() == BracketType.WINNERS
+                && match.getWinnerNextMatch() == null
+                && loserEdgeTargetIds.contains(match.getId());
     }
 }

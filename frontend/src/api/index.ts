@@ -1,20 +1,30 @@
 import client from './client';
 import {
     ApiResponse,
+    PageResponse,
     LoginRequest,
     SignupRequest,
+    UpdateProfileRequest,
     AuthResponse,
     User,
     Tournament,
     CreateTournamentRequest,
     UpdateTournamentRequest,
     Event,
+    EventSummary,
+    EventStatus,
     CreateEventRequest,
+    UpdateEventRequest,
     ScoreUpdateRequest,
     ScoreRules,
     ForfeitRequest,
+    Match,
     Role,
     EventReferee,
+    OrganizerDashboard,
+    AdminAnalyticsOverview,
+    LocationAnalytics,
+    EndpointPerformance,
 } from './types';
 
 // ================================
@@ -74,8 +84,15 @@ export async function getCurrentUser(): Promise<ApiResponse<User>> {
     );
 }
 
+export async function updateProfile(payload: UpdateProfileRequest): Promise<ApiResponse<User>> {
+    return apiCall(
+        async () => (await client.patch<ApiResponse<User>>('/auth/me', payload)).data,
+        'Failed to update profile'
+    );
+}
+
 export async function logout(): Promise<ApiResponse<void>> {
-    // Client-side logout only since JWT is stateless (unless we had a blacklist)
+    // Client-side logout only since JWT is stateless
     return { success: true, data: undefined };
 }
 
@@ -83,9 +100,13 @@ export async function logout(): Promise<ApiResponse<void>> {
 // Tournament API (top-level container)
 // ================================
 
-export async function getAllTournaments(): Promise<ApiResponse<Tournament[]>> {
+export async function getTournaments(params?: {
+    page?: number;
+    size?: number;
+    search?: string;
+}): Promise<ApiResponse<PageResponse<Tournament>>> {
     return apiCall(
-        async () => (await client.get<ApiResponse<Tournament[]>>('/tournaments')).data,
+        async () => (await client.get<ApiResponse<PageResponse<Tournament>>>('/tournaments', { params })).data,
         'Failed to fetch tournaments'
     );
 }
@@ -106,22 +127,32 @@ export async function createTournament(payload: CreateTournamentRequest): Promis
 
 export async function updateTournament(id: string, payload: UpdateTournamentRequest): Promise<ApiResponse<Tournament>> {
     return apiCall(
-        async () => (await client.put<ApiResponse<Tournament>>(`/tournaments/${id}`, payload)).data,
+        async () => (await client.patch<ApiResponse<Tournament>>(`/tournaments/${id}`, payload)).data,
         'Failed to update tournament'
     );
 }
 
 export async function deleteTournament(id: string): Promise<ApiResponse<void>> {
+    return apiCall(async () => {
+        await client.delete(`/tournaments/${id}`);
+        return { success: true, data: undefined };
+    }, 'Failed to delete tournament');
+}
+
+export async function getTournamentEvents(tournamentId: string): Promise<ApiResponse<EventSummary[]>> {
     return apiCall(
-        async () => (await client.delete<ApiResponse<void>>(`/tournaments/${id}`)).data,
-        'Failed to delete tournament'
+        async () => (await client.get<ApiResponse<EventSummary[]>>(`/tournaments/${tournamentId}/events`)).data,
+        'Failed to get tournament events'
     );
 }
 
-export async function getTournamentEvents(tournamentId: string): Promise<ApiResponse<Event[]>> {
+export async function createEvent(
+    tournamentId: string,
+    payload: CreateEventRequest
+): Promise<ApiResponse<Event>> {
     return apiCall(
-        async () => (await client.get<ApiResponse<Event[]>>(`/tournaments/${tournamentId}/events`)).data,
-        'Failed to get tournament events'
+        async () => (await client.post<ApiResponse<Event>>(`/tournaments/${tournamentId}/events`, payload)).data,
+        'Failed to create event'
     );
 }
 
@@ -129,9 +160,14 @@ export async function getTournamentEvents(tournamentId: string): Promise<ApiResp
 // Event API (competition unit)
 // ================================
 
-export async function getAllEvents(): Promise<ApiResponse<Event[]>> {
+export async function getEvents(params?: {
+    page?: number;
+    size?: number;
+    status?: EventStatus;
+    tournamentId?: string;
+}): Promise<ApiResponse<PageResponse<EventSummary>>> {
     return apiCall(
-        async () => (await client.get<ApiResponse<Event[]>>('/events')).data,
+        async () => (await client.get<ApiResponse<PageResponse<EventSummary>>>('/events', { params })).data,
         'Failed to fetch events'
     );
 }
@@ -143,18 +179,18 @@ export async function getEventById(id: string): Promise<ApiResponse<Event>> {
     );
 }
 
-export async function createEvent(payload: CreateEventRequest): Promise<ApiResponse<Event>> {
+export async function updateEvent(id: string, payload: UpdateEventRequest): Promise<ApiResponse<Event>> {
     return apiCall(
-        async () => (await client.post<ApiResponse<Event>>('/events', payload)).data,
-        'Failed to create event'
+        async () => (await client.patch<ApiResponse<Event>>(`/events/${id}`, payload)).data,
+        'Failed to update event'
     );
 }
 
 export async function deleteEvent(id: string): Promise<ApiResponse<void>> {
-    return apiCall(
-        async () => (await client.delete<ApiResponse<void>>(`/events/${id}`)).data,
-        'Failed to delete event'
-    );
+    return apiCall(async () => {
+        await client.delete(`/events/${id}`);
+        return { success: true, data: undefined };
+    }, 'Failed to delete event');
 }
 
 export async function getEventReferees(eventId: string): Promise<ApiResponse<EventReferee[]>> {
@@ -172,41 +208,82 @@ export async function assignReferee(eventId: string, userId: string): Promise<Ap
 }
 
 export async function unassignReferee(eventId: string, userId: string): Promise<ApiResponse<void>> {
-    return apiCall(
-        async () => (await client.delete<ApiResponse<void>>(`/events/${eventId}/referees/${userId}`)).data,
-        'Failed to unassign referee'
-    );
+    return apiCall(async () => {
+        await client.delete(`/events/${eventId}/referees/${userId}`);
+        return { success: true, data: undefined };
+    }, 'Failed to unassign referee');
 }
 
 // ================================
-// User API (role management)
+// Organizer API
 // ================================
 
-export async function getAllUsers(): Promise<ApiResponse<User[]>> {
+export async function getOrganizerDashboard(): Promise<ApiResponse<OrganizerDashboard>> {
     return apiCall(
-        async () => (await client.get<ApiResponse<User[]>>('/users')).data,
-        'Failed to fetch users'
+        async () => (await client.get<ApiResponse<OrganizerDashboard>>('/organizer/dashboard')).data,
+        'Failed to load organizer dashboard'
     );
 }
 
-export async function getReferees(): Promise<ApiResponse<User[]>> {
+export async function getOrganizerReferees(): Promise<ApiResponse<User[]>> {
     return apiCall(
-        async () => (await client.get<ApiResponse<User[]>>('/users/referees')).data,
+        async () => (await client.get<ApiResponse<User[]>>('/organizer/referees')).data,
         'Failed to fetch referees'
+    );
+}
+
+// ================================
+// Referee API
+// ================================
+
+export async function getMyAssignedEvents(): Promise<ApiResponse<EventSummary[]>> {
+    return apiCall(
+        async () => (await client.get<ApiResponse<EventSummary[]>>('/referee/events')).data,
+        'Failed to fetch assigned events'
+    );
+}
+
+// ================================
+// Admin API (Users & Analytics)
+// ================================
+
+export async function getAdminUsers(params?: {
+    page?: number;
+    size?: number;
+    role?: Role;
+    search?: string;
+}): Promise<ApiResponse<PageResponse<User>>> {
+    return apiCall(
+        async () => (await client.get<ApiResponse<PageResponse<User>>>('/admin/users', { params })).data,
+        'Failed to fetch users'
     );
 }
 
 export async function updateUserRole(userId: string, role: Role): Promise<ApiResponse<User>> {
     return apiCall(
-        async () => (await client.patch<ApiResponse<User>>(`/users/${userId}/role`, { role })).data,
+        async () => (await client.patch<ApiResponse<User>>(`/admin/users/${userId}/role`, { role })).data,
         'Failed to update role'
     );
 }
 
-export async function getMyAssignedEvents(): Promise<ApiResponse<Event[]>> {
+export async function getAdminAnalyticsOverview(days = 30): Promise<ApiResponse<AdminAnalyticsOverview>> {
     return apiCall(
-        async () => (await client.get<ApiResponse<Event[]>>('/users/me/assigned-events')).data,
-        'Failed to fetch assigned events'
+        async () => (await client.get<ApiResponse<AdminAnalyticsOverview>>('/admin/analytics/overview', { params: { days } })).data,
+        'Failed to fetch analytics overview'
+    );
+}
+
+export async function getAdminLocationAnalytics(days = 30): Promise<ApiResponse<LocationAnalytics>> {
+    return apiCall(
+        async () => (await client.get<ApiResponse<LocationAnalytics>>('/admin/analytics/locations', { params: { days } })).data,
+        'Failed to fetch location analytics'
+    );
+}
+
+export async function getAdminEndpointPerformance(days = 7): Promise<ApiResponse<EndpointPerformance[]>> {
+    return apiCall(
+        async () => (await client.get<ApiResponse<EndpointPerformance[]>>('/admin/analytics/endpoints', { params: { days } })).data,
+        'Failed to fetch endpoint performance'
     );
 }
 
@@ -214,16 +291,22 @@ export async function getMyAssignedEvents(): Promise<ApiResponse<Event[]>> {
 // Match API
 // ================================
 
+export async function getMatchById(eventId: string, matchId: string): Promise<ApiResponse<Match>> {
+    return apiCall(
+        async () => (await client.get<ApiResponse<Match>>(`/events/${eventId}/matches/${matchId}`)).data,
+        'Match not found'
+    );
+}
+
 export async function updateMatchScore(
     eventId: string,
+    matchId: string,
     update: ScoreUpdateRequest
 ): Promise<ApiResponse<Event>> {
-    // Backend API: PUT /api/v1/events/{eventId}/matches/{matchId}/score
-    return apiCall(async () => {
-        await client.put(`/events/${eventId}/matches/${update.matchId}/score`, update);
-        // Re-fetch the event to get the full updated state (standings, bracket advancement, etc.)
-        return getEventById(eventId);
-    }, 'Failed to update score');
+    return apiCall(
+        async () => (await client.put<ApiResponse<Event>>(`/events/${eventId}/matches/${matchId}/score`, update)).data,
+        'Failed to update score'
+    );
 }
 
 export async function updateMatchRules(
@@ -231,10 +314,10 @@ export async function updateMatchRules(
     matchId: string,
     rules: ScoreRules
 ): Promise<ApiResponse<Event>> {
-    return apiCall(async () => {
-        await client.patch(`/events/${eventId}/matches/${matchId}/rules`, rules);
-        return getEventById(eventId);
-    }, 'Failed to update scoring rules');
+    return apiCall(
+        async () => (await client.patch<ApiResponse<Event>>(`/events/${eventId}/matches/${matchId}/rules`, rules)).data,
+        'Failed to update scoring rules'
+    );
 }
 
 export async function recordForfeit(
@@ -242,10 +325,10 @@ export async function recordForfeit(
     matchId: string,
     payload: ForfeitRequest
 ): Promise<ApiResponse<Event>> {
-    return apiCall(async () => {
-        await client.put(`/events/${eventId}/matches/${matchId}/forfeit`, payload);
-        return getEventById(eventId);
-    }, 'Failed to record forfeit');
+    return apiCall(
+        async () => (await client.put<ApiResponse<Event>>(`/events/${eventId}/matches/${matchId}/forfeit`, payload)).data,
+        'Failed to record forfeit'
+    );
 }
 
 // ================================
@@ -262,7 +345,13 @@ export function generateShareableLink(tournamentId: string): string {
 // ================================
 import { Client } from '@stomp/stompjs';
 
-export function subscribeEvent(eventId: string, callback: (data: Event) => void): () => void {
+export function subscribeEvent(
+    eventId: string,
+    callback: (data: Event) => void,
+    onReconnect?: () => void
+): () => void {
+    let hasConnectedOnce = false;
+
     const client = new Client({
         brokerURL: import.meta.env.VITE_WS_URL || `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`,
         reconnectDelay: 5000,
@@ -271,6 +360,9 @@ export function subscribeEvent(eventId: string, callback: (data: Event) => void)
     });
 
     client.onConnect = () => {
+        const isReconnect = hasConnectedOnce;
+        hasConnectedOnce = true;
+
         client.subscribe(`/topic/event/${eventId}`, (message) => {
             if (message.body) {
                 try {
@@ -283,6 +375,10 @@ export function subscribeEvent(eventId: string, callback: (data: Event) => void)
                 }
             }
         });
+
+        if (isReconnect) {
+            onReconnect?.();
+        }
     };
 
     client.onStompError = (frame) => {

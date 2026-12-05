@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../Modal/Modal';
-import { getEventReferees, getReferees, assignReferee, unassignReferee } from '../../api';
+import { getEventReferees, getOrganizerReferees, assignReferee, unassignReferee } from '../../api';
 import { EventReferee, User } from '../../api/types';
 import { X } from 'lucide-react';
 import './RefereeAssignmentModal.css';
@@ -15,11 +15,12 @@ export function RefereeAssignmentModal({ eventId, onClose }: RefereeAssignmentMo
     const [availableReferees, setAvailableReferees] = useState<User[]>([]);
     const [selectedUserId, setSelectedUserId] = useState('');
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     const load = async () => {
         const [assignedRes, refereesRes] = await Promise.all([
             getEventReferees(eventId),
-            getReferees(),
+            getOrganizerReferees(),
         ]);
         if (assignedRes.success) setAssigned(assignedRes.data);
         if (refereesRes.success) setAvailableReferees(refereesRes.data);
@@ -33,17 +34,23 @@ export function RefereeAssignmentModal({ eventId, onClose }: RefereeAssignmentMo
 
     const handleAssign = async () => {
         if (!selectedUserId) return;
+        setError(null);
         const response = await assignReferee(eventId, selectedUserId);
         if (response.success) {
             setSelectedUserId('');
             await load();
+        } else {
+            setError(response.error);
         }
     };
 
     const handleUnassign = async (userId: string) => {
+        setError(null);
         const response = await unassignReferee(eventId, userId);
         if (response.success) {
             await load();
+        } else {
+            setError(response.error);
         }
     };
 
@@ -55,6 +62,7 @@ export function RefereeAssignmentModal({ eventId, onClose }: RefereeAssignmentMo
         <Modal onClose={onClose}>
             <button className="modal-close" onClick={onClose}>×</button>
             <h2>Event Referees</h2>
+            {error && <p className="error-message">{error}</p>}
 
             {loading ? (
                 <p>Loading...</p>

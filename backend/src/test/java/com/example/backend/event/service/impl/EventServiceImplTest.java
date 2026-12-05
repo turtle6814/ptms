@@ -1,5 +1,6 @@
 package com.example.backend.event.service.impl;
 
+import com.example.backend.enums.EventStatus;
 import com.example.backend.enums.Role;
 import com.example.backend.event.entity.Event;
 import com.example.backend.event.entity.EventReferee;
@@ -118,9 +119,41 @@ class EventServiceImplTest {
     @Test
     void getAssignedEventsReturnsOnlyCallersAssignments() {
         EventReferee assignment = EventReferee.builder().event(event).referee(referee).build();
+        when(userRepository.findByUsername("ref")).thenReturn(Optional.of(referee));
         when(eventRefereeRepository.findByRefereeUsername("ref")).thenReturn(List.of(assignment));
-        when(eventMapper.toResponse(event)).thenReturn(new com.example.backend.event.dto.response.EventResponse());
+        when(eventMapper.toSummaryResponse(event))
+                .thenReturn(new com.example.backend.event.dto.response.EventSummaryResponse());
 
         assertEquals(1, service.getAssignedEvents("ref").size());
+    }
+
+    @Test
+    void getAssignedEventsRejectsDemotedUser() {
+        User plain = User.builder().id(UUID.randomUUID()).username("plain").role(Role.USER).build();
+        when(userRepository.findByUsername("plain")).thenReturn(Optional.of(plain));
+
+        assertThrows(ForbiddenException.class, () -> service.getAssignedEvents("plain"));
+    }
+
+    @Test
+    void updateEventUpdatesNameForOwner() {
+        var req = new com.example.backend.event.dto.request.UpdateEventRequest();
+        req.setName("  Updated Division  ");
+        when(eventRepository.save(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(eventMapper.toResponse(event)).thenReturn(new com.example.backend.event.dto.response.EventResponse());
+
+        assertDoesNotThrow(() -> service.updateEvent(event.getId(), req, "alice"));
+        assertEquals("Updated Division", event.getName());
+    }
+
+    @Test
+    void completedEventRejectsUpdateAndRefereeChanges() {
+        event.setStatus(EventStatus.COMPLETED);
+        var req = new com.example.backend.event.dto.request.UpdateEventRequest();
+        req.setName("Renamed");
+
+        assertThrows(ValidationException.class, () -> service.updateEvent(event.getId(), req, "alice"));
+        assertThrows(ValidationException.class, () -> service.assignReferee(event.getId(), referee.getId(), "alice"));
+        assertThrows(ValidationException.class, () -> service.unassignReferee(event.getId(), referee.getId(), "alice"));
     }
 }

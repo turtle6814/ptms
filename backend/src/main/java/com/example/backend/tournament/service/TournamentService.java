@@ -1,15 +1,17 @@
 package com.example.backend.tournament.service;
 
-import com.example.backend.event.dto.response.EventResponse;
+import com.example.backend.dto.PageResponse;
+import com.example.backend.event.dto.response.EventSummaryResponse;
 import com.example.backend.tournament.dto.request.CreateTournamentRequest;
-import com.example.backend.tournament.dto.response.TournamentResponse;
 import com.example.backend.tournament.dto.request.UpdateTournamentRequest;
+import com.example.backend.tournament.dto.response.TournamentResponse;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.UUID;
 
 public interface TournamentService {
-    List<TournamentResponse> getAllTournaments(String username);
+    PageResponse<TournamentResponse> getTournaments(String search, Pageable pageable, String username);
 
     TournamentResponse getTournamentById(UUID id);
 
@@ -19,5 +21,5 @@ public interface TournamentService {
 
     void deleteTournament(UUID id, String username);
 
-    List<EventResponse> getEvents(UUID tournamentId);
+    List<EventSummaryResponse> getEvents(UUID tournamentId);
 }

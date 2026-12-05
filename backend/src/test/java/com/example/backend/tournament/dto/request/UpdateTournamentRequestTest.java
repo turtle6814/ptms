@@ -35,4 +35,16 @@ class UpdateTournamentRequestTest {
 
         assertTrue(violations.isEmpty());
     }
+
+    @Test
+    void whitespaceOnlyName_isRejected() {
+        UpdateTournamentRequest request = new UpdateTournamentRequest();
+        request.setName("   ");
+
+        Set<ConstraintViolation<UpdateTournamentRequest>> violations = validator.validate(request);
+
+        assertEquals(1, violations.size());
+        assertEquals("Tournament name must be between 1 and 255 characters",
+                violations.iterator().next().getMessage());
+    }
 }

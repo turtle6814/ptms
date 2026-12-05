@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Settings, Eye, LogIn, LogOut, User, Calendar, Users } from 'lucide-react';
+import { Settings, Eye, LogIn, LogOut, User, Calendar, Users, BarChart3, ClipboardList } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import './Header.css';
 
@@ -72,24 +72,36 @@ export function Header() {
                 <nav className="header-nav">
                     {!isViewerPage && !isAuthPage && (
                         <>
-                            {isAuthenticated ? (
+                            {isAuthenticated && user ? (
                                 <>
-                                    {/* <Link to="/setup" className="nav-link">
-                                        <Plus size={16} />
-                                        New
-                                    </Link> */}
-                                    <Link to="/tournaments" className="nav-link nav-link-events">
-                                        <Calendar size={16} />
-                                        Tournaments
-                                    </Link>
-                                    <Link to="/admin" className="nav-link nav-link-dashboard">
-                                        <Settings size={16} />
-                                        Dashboard
-                                    </Link>
-                                    {user?.role === 'ADMIN' && (
-                                        <Link to="/admin/users" className="nav-link">
-                                            <Users size={16} />
-                                            Users
+                                    {user.role === 'ADMIN' && (
+                                        <>
+                                            <Link to="/admin" className="nav-link">
+                                                <BarChart3 size={16} />
+                                                Analytics
+                                            </Link>
+                                            <Link to="/admin/users" className="nav-link">
+                                                <Users size={16} />
+                                                Users
+                                            </Link>
+                                        </>
+                                    )}
+                                    {(user.role === 'ORGANIZER' || user.role === 'ADMIN') && (
+                                        <>
+                                            <Link to="/tournaments" className="nav-link nav-link-events">
+                                                <Calendar size={16} />
+                                                Tournaments
+                                            </Link>
+                                            <Link to="/organizer" className="nav-link nav-link-dashboard">
+                                                <Settings size={16} />
+                                                Organizer
+                                            </Link>
+                                        </>
+                                    )}
+                                    {(user.role === 'REFEREE' || user.role === 'ADMIN') && (
+                                        <Link to="/referee" className="nav-link">
+                                            <ClipboardList size={16} />
+                                            Referee
                                         </Link>
                                     )}
                                 </>

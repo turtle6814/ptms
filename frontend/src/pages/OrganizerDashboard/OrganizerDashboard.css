@@ -441,17 +441,6 @@
     backdrop-filter: blur(8px);
 }
 
-.action-btn.refresh {
-    background: rgba(240, 231, 211, 0.8);
-    color: #a99c88;
-}
-
-.action-btn.refresh:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-primary);
-    border-color: rgba(169, 156, 136, 0.15);
-}
-
 .action-btn.share {
     background: linear-gradient(135deg, #2f6b52, #1e4635);
     color: white;
@@ -600,5 +589,275 @@
 
     .matches-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ========== ORGANIZER FULL-WIDTH LAYOUT & ACCORDION ========== */
+.organizer-content {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 2rem 2rem 3.5rem;
+}
+
+.organizer-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.organizer-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+}
+
+.organizer-kpi-card {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1.15rem 1.25rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.organizer-kpi-card .kpi-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: rgba(47, 107, 82, 0.12);
+    color: var(--accent-court);
+    flex-shrink: 0;
+}
+
+.organizer-kpi-card .kpi-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.organizer-kpi-card .kpi-value {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 1.35rem;
+    color: var(--text-primary);
+}
+
+.organizer-tournaments-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.organizer-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.organizer-section-header h2 {
+    font-size: 1.25rem;
+    color: var(--text-primary);
+    margin-bottom: 0.2rem;
+}
+
+.organizer-section-header p {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+.organizer-manage-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius-sm);
+    background: var(--accent-court);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.organizer-manage-link:hover {
+    background: var(--accent-court-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+.organizer-accordion-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.organizer-accordion-item {
+    background: var(--bg-secondary);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.organizer-accordion-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 1rem 1.25rem;
+    background: transparent;
+    text-align: left;
+    transition: background 0.15s ease;
+}
+
+.organizer-accordion-trigger:hover {
+    background: rgba(47, 107, 82, 0.05);
+}
+
+.organizer-accordion-trigger.expanded {
+    background: rgba(47, 107, 82, 0.08);
+    border-bottom: 1px solid var(--line);
+}
+
+.organizer-accordion-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.organizer-tournament-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.organizer-tournament-dates {
+    font-size: 0.78rem;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+}
+
+.organizer-event-count {
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(47, 107, 82, 0.14);
+    color: var(--accent-court);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.organizer-events-dropdown {
+    list-style: none;
+    background: rgba(240, 231, 211, 0.35);
+    display: flex;
+    flex-direction: column;
+}
+
+.organizer-event-row + .organizer-event-row {
+    border-top: 1px solid rgba(226, 213, 184, 0.65);
+}
+
+.organizer-event-row-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.25rem 0.9rem 2.75rem;
+    background: transparent;
+    text-align: left;
+    transition: background 0.15s ease;
+}
+
+.organizer-event-row-btn:hover {
+    background: rgba(47, 107, 82, 0.08);
+}
+
+.organizer-event-row-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.organizer-event-row-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.organizer-event-row-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.organizer-event-stat {
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+}
+
+.organizer-event-arrow {
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.organizer-event-row-btn:hover .organizer-event-arrow {
+    color: var(--accent-court);
+    transform: translateX(2px);
+}
+
+.organizer-scoring-view {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.organizer-back-btn {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background 0.15s ease;
+}
+
+.organizer-back-btn:hover {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+    .organizer-content {
+        padding: 1.25rem 1rem 2.5rem;
+    }
+
+    .organizer-event-row-btn {
+        padding-left: 1.25rem;
     }
 }

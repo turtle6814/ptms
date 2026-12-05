@@ -16,6 +16,8 @@ public class SpaForwardingController {
             "/signup",
             "/admin",
             "/admin/{*path}",
+            "/organizer",
+            "/organizer/{*path}",
             "/setup",
             "/setup/{*path}",
             "/tournaments",

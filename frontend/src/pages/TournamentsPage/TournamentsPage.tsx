@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Calendar, Plus, Trophy } from 'lucide-react';
+import { ArrowLeft, Calendar, Plus, Trophy } from 'lucide-react';
 import { Tournament } from '../../api/types';
-import { getAllTournaments, createTournament } from '../../api';
+import { getTournaments, createTournament } from '../../api';
 import { Header } from '../../components/Header/Header';
 import { LoadingState } from '../../components/LoadingState/LoadingState';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
@@ -20,6 +20,8 @@ export function TournamentsPage() {
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [newTournamentName, setNewTournamentName] = useState('');
     const [newTournamentDescription, setNewTournamentDescription] = useState('');
+    const [newStartDate, setNewStartDate] = useState('');
+    const [newEndDate, setNewEndDate] = useState('');
     const [error, setError] = useState('');
 
     const nameOverLimit = newTournamentName.length > NAME_MAX_LENGTH;
@@ -28,10 +30,10 @@ export function TournamentsPage() {
     useEffect(() => {
         const init = async () => {
             setIsLoading(true);
-            const tournamentsRes = await getAllTournaments();
+            const tournamentsRes = await getTournaments({ page: 0, size: 100 });
 
             if (tournamentsRes.success && tournamentsRes.data) {
-                setTournaments(tournamentsRes.data);
+                setTournaments(tournamentsRes.data.content);
             }
             setIsLoading(false);
         };
@@ -50,13 +52,17 @@ export function TournamentsPage() {
         const result = await createTournament({
             name: newTournamentName.trim(),
             description: newTournamentDescription.trim() || undefined,
+            startDate: newStartDate || undefined,
+            endDate: newEndDate || undefined,
         });
 
         if (result.success) {
-            setTournaments(prev => [...prev, result.data]);
+            setTournaments(prev => [result.data, ...prev]);
             setShowCreateModal(false);
             setNewTournamentName('');
             setNewTournamentDescription('');
+            setNewStartDate('');
+            setNewEndDate('');
             // Navigate to the new tournament
             navigate(`/tournaments/${result.data.id}`);
         } else {
@@ -85,6 +91,11 @@ export function TournamentsPage() {
             <Header />
 
             <main className="events-content">
+                <Link to="/organizer" className="back-to-organizer-btn">
+                    <ArrowLeft size={16} />
+                    Back
+                </Link>
+
                 <div className="events-header">
                     <div className="header-text">
                         <h1>Tournaments</h1>
@@ -181,6 +192,27 @@ export function TournamentsPage() {
                                 className={descriptionOverLimit ? 'input-error' : ''}
                             />
                             <CharacterCounter current={newTournamentDescription.length} max={DESCRIPTION_MAX_LENGTH} />
+                        </div>
+                        <div className="form-group" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                            <div>
+                                <label htmlFor="tournamentStartDate">Start Date (optional)</label>
+                                <input
+                                    id="tournamentStartDate"
+                                    type="date"
+                                    value={newStartDate}
+                                    onChange={e => setNewStartDate(e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="tournamentEndDate">End Date (optional)</label>
+                                <input
+                                    id="tournamentEndDate"
+                                    type="date"
+                                    value={newEndDate}
+                                    min={newStartDate || undefined}
+                                    onChange={e => setNewEndDate(e.target.value)}
+                                />
+                            </div>
                         </div>
                         {error && <p className="error-message">{error}</p>}
                         <div className="modal-actions">

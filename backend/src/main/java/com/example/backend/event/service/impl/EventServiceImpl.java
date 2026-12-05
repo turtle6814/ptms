@@ -1,15 +1,18 @@
 package com.example.backend.event.service.impl;
 
 import com.example.backend.base.BaseService;
+import com.example.backend.dto.PageResponse;
 import com.example.backend.enums.EventFormat;
 import com.example.backend.enums.EventStatus;
 import com.example.backend.enums.MatchStatus;
 import com.example.backend.enums.MatchType;
 import com.example.backend.enums.Role;
 import com.example.backend.event.dto.request.CreateEventRequest;
+import com.example.backend.event.dto.request.PoolConfigRequest;
+import com.example.backend.event.dto.request.UpdateEventRequest;
 import com.example.backend.event.dto.response.EventRefereeResponse;
 import com.example.backend.event.dto.response.EventResponse;
-import com.example.backend.event.dto.request.PoolConfigRequest;
+import com.example.backend.event.dto.response.EventSummaryResponse;
 import com.example.backend.event.entity.Event;
 import com.example.backend.event.entity.EventReferee;
 import com.example.backend.event.entity.Pool;
@@ -22,6 +25,7 @@ import com.example.backend.event.repository.EventRepository;
 import com.example.backend.event.repository.PoolRepository;
 import com.example.backend.event.repository.TeamRepository;
 import com.example.backend.event.service.EventService;
+import com.example.backend.exception.ForbiddenException;
 import com.example.backend.exception.NotFoundException;
 import com.example.backend.exception.ValidationException;
 import com.example.backend.match.dto.ScoreRules;
@@ -35,6 +39,8 @@ import com.example.backend.user.repository.UserRepository;
 import com.example.backend.utils.BracketGenerator;
 import com.example.backend.utils.DoubleElimBracketGenerator;
 import com.example.backend.utils.SeriesAbBracketGenerator;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +52,7 @@ import java.util.stream.Collectors;
 @Service
 public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> implements EventService {
 
+    private final EventRepository eventRepository;
     private final TournamentRepository tournamentRepository;
     private final UserRepository userRepository;
     private final PoolRepository poolRepository;
@@ -63,6 +70,7 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
                              EventRefereeRepository eventRefereeRepository,
                              EventMapper eventMapper, EventRefereeMapper eventRefereeMapper) {
         super(eventRepository, eventMapper::toResponse, "Event", userRepository);
+        this.eventRepository = eventRepository;
         this.tournamentRepository = tournamentRepository;
         this.userRepository = userRepository;
         this.poolRepository = poolRepository;
@@ -75,29 +83,32 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     }
 
     @Override
-    public List<EventResponse> getAllEvents(String username) {
-        User owner = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        return tournamentRepository.findByOwner(owner).stream()
-                .flatMap(tournament -> tournament.getEvents().stream())
-                .map(eventMapper::toResponse)
-                .collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public PageResponse<EventSummaryResponse> getEvents(EventStatus status, UUID tournamentId,
+                                                         Pageable pageable, String username) {
+        User actor = userRepository.findByUsername(username)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        Page<Event> page = actor.getRole() == Role.ADMIN
+                ? eventRepository.findAllFiltered(status, tournamentId, pageable)
+                : eventRepository.findByOwnerFiltered(actor, status, tournamentId, pageable);
+        return PageResponse.from(page.map(eventMapper::toSummaryResponse));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public EventResponse getEventById(UUID id) {
         return getById(id);
     }
 
     @Override
     @Transactional
-    public EventResponse createEvent(CreateEventRequest request, String username) {
-        Tournament tournament = tournamentRepository.findById(request.getTournamentId())
-                .orElseThrow(() -> new RuntimeException("Tournament not found"));
+    public EventResponse createEvent(UUID tournamentId, CreateEventRequest request, String username) {
+        Tournament tournament = tournamentRepository.findById(tournamentId)
+                .orElseThrow(() -> new NotFoundException("Tournament not found"));
         verifyOwnership(tournament, username);
 
         Event event = new Event();
-        event.setName(request.getName());
+        event.setName(request.getName().trim());
         event.setStatus(EventStatus.POOL_PLAY);
         event.setFormat(request.getFormat() != null ? request.getFormat() : EventFormat.POOL_TO_ELIMINATION);
         event.setAdvancementPerPool(request.getAdvancementPerPool() > 0 ? request.getAdvancementPerPool() : 2);
@@ -111,13 +122,13 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
 
         for (PoolConfigRequest poolConfig : request.getPools()) {
             Pool pool = new Pool();
-            pool.setName(poolConfig.getName());
+            pool.setName(poolConfig.getName().trim());
             pool.setEvent(savedEvent);
 
             List<PoolEntry> poolEntries = new ArrayList<>();
             for (String teamName : poolConfig.getTeamNames()) {
                 Team team = new Team();
-                team.setName(teamName);
+                team.setName(teamName.trim());
                 team.setEvent(savedEvent);
                 allTeams.add(team);
 
@@ -169,6 +180,12 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
                 ? override.getWinByTwo() : defaultWinByTwo);
         resolved.setScoreCap(override != null && override.getScoreCap() != null
                 ? override.getScoreCap() : defaultCap);
+        if (resolved.getTargetScore() < 1) {
+            throw new ValidationException("Target score must be at least 1");
+        }
+        if (resolved.getScoreCap() < resolved.getTargetScore()) {
+            throw new ValidationException("Score cap must be greater than or equal to target score");
+        }
         return resolved;
     }
 
@@ -227,6 +244,19 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     }
 
     @Override
+    @Transactional
+    public EventResponse updateEvent(UUID id, UpdateEventRequest request, String username) {
+        Event event = findByIdOrThrow(id);
+        verifyOwnership(event.getTournament(), username);
+        requireEventNotCompleted(event);
+        if (request.getName() != null) {
+            event.setName(request.getName().trim());
+        }
+        return eventMapper.toResponse(save(event));
+    }
+
+    @Override
+    @Transactional
     public void deleteEvent(UUID id, String username) {
         Event event = findByIdOrThrow(id);
         verifyOwnership(event.getTournament(), username);
@@ -234,6 +264,7 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<EventRefereeResponse> getReferees(UUID eventId, String actingUsername) {
         Event event = findByIdOrThrow(eventId);
         verifyOwnership(event.getTournament(), actingUsername);
@@ -243,9 +274,11 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     }
 
     @Override
+    @Transactional
     public EventRefereeResponse assignReferee(UUID eventId, UUID userId, String actingUsername) {
         Event event = findByIdOrThrow(eventId);
         verifyOwnership(event.getTournament(), actingUsername);
+        requireEventNotCompleted(event);
 
         User targetUser = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
@@ -264,17 +297,30 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     }
 
     @Override
+    @Transactional
     public void unassignReferee(UUID eventId, UUID userId, String actingUsername) {
         Event event = findByIdOrThrow(eventId);
         verifyOwnership(event.getTournament(), actingUsername);
+        requireEventNotCompleted(event);
         eventRefereeRepository.deleteByEventIdAndRefereeId(eventId, userId);
+    }
+
+    private void requireEventNotCompleted(Event event) {
+        if (event.getStatus() == EventStatus.COMPLETED) {
+            throw new ValidationException("Cannot modify an event after it is completed");
+        }
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<EventResponse> getAssignedEvents(String username) {
+    public List<EventSummaryResponse> getAssignedEvents(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        if (user.getRole() != Role.REFEREE && user.getRole() != Role.ADMIN) {
+            throw new ForbiddenException("Only referees or admins can view assigned events");
+        }
         return eventRefereeRepository.findByRefereeUsername(username).stream()
-                .map(eventReferee -> eventMapper.toResponse(eventReferee.getEvent()))
+                .map(eventReferee -> eventMapper.toSummaryResponse(eventReferee.getEvent()))
                 .collect(Collectors.toList());
     }
 }

@@ -10,7 +10,12 @@ export interface AuthContextType {
     isAuthenticated: boolean;
     isLoading: boolean;
     login: (phoneNumber: string, password: string) => Promise<{ success: boolean; error?: string; role?: Role }>;
-    signup: (username: string, phoneNumber: string, password: string) => Promise<{ success: boolean; error?: string }>;
+    signup: (
+        username: string,
+        phoneNumber: string,
+        password: string,
+        location?: { country?: string; city?: string }
+    ) => Promise<{ success: boolean; error?: string }>;
     logout: () => Promise<void>;
 }
 
