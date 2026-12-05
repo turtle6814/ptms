@@ -231,7 +231,13 @@ export function TournamentViewerPage() {
                                         bracket={selectedEvent.eliminationBracket}
                                         teams={selectedEvent.teams}
                                         isAdmin={false}
-                                        hasThirdPlaceMatch={!!selectedEvent.eliminationBracket.thirdPlaceMatch}
+                                        hasThirdPlaceMatch={
+                                            selectedEvent.status === 'COMPLETED'
+                                                ? ['COMPLETED', 'FORFEIT', 'WALKOVER'].includes(
+                                                    selectedEvent.eliminationBracket.thirdPlaceMatch?.status ?? ''
+                                                )
+                                                : !!selectedEvent.eliminationBracket.thirdPlaceMatch
+                                        }
                                     />
                                 </section>
                             )

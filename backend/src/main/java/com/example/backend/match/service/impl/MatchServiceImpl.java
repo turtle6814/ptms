@@ -79,6 +79,7 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
+        requireEventNotCompleted(match);
 
         if (match.getStatus() == MatchStatus.SKIPPED) {
             throw new ValidationException("Cannot score a skipped match");
@@ -108,6 +109,7 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
+        requireEventNotCompleted(match);
 
         if (match.getStatus().isFinished()) {
             throw new ValidationException("Cannot change scoring rules after a match has a result");
@@ -142,6 +144,7 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         Match match = findMatchInEvent(eventId, matchId);
 
         verifyMatchAccess(match, username);
+        requireEventNotCompleted(match);
 
         if (match.getStatus() == MatchStatus.SKIPPED) {
             throw new ValidationException("Cannot record a forfeit on a skipped match");
@@ -179,6 +182,12 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
             throw new NotFoundException("Match not found in this event");
         }
         return match;
+    }
+
+    private void requireEventNotCompleted(Match match) {
+        if (match.getEvent() != null && match.getEvent().getStatus() == EventStatus.COMPLETED) {
+            throw new ValidationException("Cannot edit matches after an event is completed");
+        }
     }
 
     private void advanceTournamentState(Match match) {

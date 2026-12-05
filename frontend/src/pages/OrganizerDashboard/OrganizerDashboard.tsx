@@ -255,13 +255,15 @@ export function OrganizerDashboard() {
                             onEventUpdate={handleEventUpdate}
                             headerActions={canEdit ? (
                                 <>
-                                    <button
-                                        className="action-btn"
-                                        onClick={() => setShowRefereeModal(true)}
-                                    >
-                                        <Users size={16} />
-                                        Referees
-                                    </button>
+                                    {selectedEvent.status !== 'COMPLETED' && (
+                                        <button
+                                            className="action-btn"
+                                            onClick={() => setShowRefereeModal(true)}
+                                        >
+                                            <Users size={16} />
+                                            Referees
+                                        </button>
+                                    )}
                                     <button
                                         className="action-btn share"
                                         onClick={() => {

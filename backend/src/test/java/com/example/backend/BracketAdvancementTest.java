@@ -313,8 +313,8 @@ class BracketAdvancementTest {
         UUID finalMatchId = UUID.fromString(bracketMatch(advanced, 2, 1).path("id").asText());
         UUID thirdPlaceMatchId = UUID.fromString(thirdPlace.path("id").asText());
 
-        submitScore(token, eventId, finalMatchId, 15, 10); // A1 beats B1
         submitScore(token, eventId, thirdPlaceMatchId, 15, 10); // B2 beats A2
+        submitScore(token, eventId, finalMatchId, 15, 10); // A1 beats B1
 
         JsonNode finalState = getEvent(eventId);
         assertEquals(a1, finalState.path("eliminationBracket").path("champion").asText());
@@ -433,8 +433,8 @@ class BracketAdvancementTest {
 
         UUID finalMatchId = UUID.fromString(bracketMatch(afterR2, 3, 1).path("id").asText());
         UUID thirdPlaceMatchId = UUID.fromString(thirdPlace.path("id").asText());
-        submitScore(token, eventId, finalMatchId, 15, 10); // A1 champion
         submitScore(token, eventId, thirdPlaceMatchId, 15, 10); // B1 takes 3rd
+        submitScore(token, eventId, finalMatchId, 15, 10); // A1 champion
 
         JsonNode finalState = getEvent(eventId);
         assertEquals(a1, finalState.path("eliminationBracket").path("champion").asText());

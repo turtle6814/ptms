@@ -15,6 +15,7 @@ import com.example.backend.exception.ForbiddenException;
 import com.example.backend.exception.NotFoundException;
 import com.example.backend.exception.ValidationException;
 import com.example.backend.match.dto.ScoreRules;
+import com.example.backend.match.dto.request.ForfeitRequest;
 import com.example.backend.match.dto.request.ScoreUpdateRequest;
 import com.example.backend.match.entity.Match;
 import com.example.backend.match.mapper.MatchMapper;
@@ -149,6 +150,29 @@ class MatchServiceImplTest {
         match.setStatus(MatchStatus.SKIPPED);
         assertThrows(ValidationException.class,
                 () -> service.updateScore(event.getId(), match.getId(), req, "alice"));
+    }
+
+    @Test
+    void completedEventRejectsScoreRulesAndForfeitEdits() {
+        event.setStatus(EventStatus.COMPLETED);
+        match.setTeam1(Team.builder().id(UUID.randomUUID()).name("A").event(event).build());
+        match.setTeam2(Team.builder().id(UUID.randomUUID()).name("B").event(event).build());
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+
+        ScoreUpdateRequest scoreReq = new ScoreUpdateRequest();
+        scoreReq.setTeam1Score(11);
+        scoreReq.setTeam2Score(9);
+        assertThrows(ValidationException.class,
+                () -> service.updateScore(event.getId(), match.getId(), scoreReq, "alice"));
+
+        assertThrows(ValidationException.class,
+                () -> service.updateRules(event.getId(), match.getId(), new ScoreRules(), "alice"));
+
+        ForfeitRequest forfeitReq = new ForfeitRequest();
+        forfeitReq.setWinnerId(match.getTeam1().getId());
+        forfeitReq.setStatus(MatchStatus.FORFEIT);
+        assertThrows(ValidationException.class,
+                () -> service.recordForfeit(event.getId(), match.getId(), forfeitReq, "alice"));
     }
 
     @Test

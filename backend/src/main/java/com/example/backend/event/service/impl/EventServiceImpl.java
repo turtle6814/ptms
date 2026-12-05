@@ -248,6 +248,7 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     public EventResponse updateEvent(UUID id, UpdateEventRequest request, String username) {
         Event event = findByIdOrThrow(id);
         verifyOwnership(event.getTournament(), username);
+        requireEventNotCompleted(event);
         if (request.getName() != null) {
             event.setName(request.getName().trim());
         }
@@ -277,6 +278,7 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     public EventRefereeResponse assignReferee(UUID eventId, UUID userId, String actingUsername) {
         Event event = findByIdOrThrow(eventId);
         verifyOwnership(event.getTournament(), actingUsername);
+        requireEventNotCompleted(event);
 
         User targetUser = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
@@ -299,7 +301,14 @@ public class EventServiceImpl extends BaseService<Event, UUID, EventResponse> im
     public void unassignReferee(UUID eventId, UUID userId, String actingUsername) {
         Event event = findByIdOrThrow(eventId);
         verifyOwnership(event.getTournament(), actingUsername);
+        requireEventNotCompleted(event);
         eventRefereeRepository.deleteByEventIdAndRefereeId(eventId, userId);
+    }
+
+    private void requireEventNotCompleted(Event event) {
+        if (event.getStatus() == EventStatus.COMPLETED) {
+            throw new ValidationException("Cannot modify an event after it is completed");
+        }
     }
 
     @Override

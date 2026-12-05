@@ -52,6 +52,12 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
         }
     };
 
+    const isCompleted = event.status === 'COMPLETED';
+    const effectiveCanEdit = canEdit && !isCompleted;
+    const thirdPlaceStatus = event.eliminationBracket?.thirdPlaceMatch?.status;
+    const hasFinishedThirdPlace =
+        thirdPlaceStatus === 'COMPLETED' || thirdPlaceStatus === 'FORFEIT' || thirdPlaceStatus === 'WALKOVER';
+    const showThirdPlace = isCompleted ? hasFinishedThirdPlace : hasThirdPlaceMatch;
     const highlightTop = event.format === 'ROUND_ROBIN_ONLY' ? 0 : (event.advancementPerPool || 2);
 
     return (
@@ -98,10 +104,10 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                                                         key={match.id}
                                                         match={match}
                                                         teams={event.teams}
-                                                        isAdmin={canEdit}
+                                                        isAdmin={effectiveCanEdit}
                                                         poolTeamIds={pool.teamIds}
-                                                        onScoreUpdate={handleScoreUpdate}
-                                                        onForfeit={handleForfeit}
+                                                        onScoreUpdate={effectiveCanEdit ? handleScoreUpdate : undefined}
+                                                        onForfeit={effectiveCanEdit ? handleForfeit : undefined}
                                                     />
                                                 ))}
                                             </div>
@@ -117,11 +123,11 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                                 <EliminationBracket
                                     bracket={event.eliminationBracket}
                                     teams={event.teams}
-                                    isAdmin={canEdit}
-                                    hasThirdPlaceMatch={hasThirdPlaceMatch}
-                                    onThirdPlaceToggle={setHasThirdPlaceMatch}
-                                    onScoreUpdate={handleScoreUpdate}
-                                    onForfeit={handleForfeit}
+                                    isAdmin={effectiveCanEdit}
+                                    hasThirdPlaceMatch={showThirdPlace}
+                                    onThirdPlaceToggle={effectiveCanEdit ? setHasThirdPlaceMatch : undefined}
+                                    onScoreUpdate={effectiveCanEdit ? handleScoreUpdate : undefined}
+                                    onForfeit={effectiveCanEdit ? handleForfeit : undefined}
                                 />
                             ) : (
                                 <div className="empty-bracket-message">
