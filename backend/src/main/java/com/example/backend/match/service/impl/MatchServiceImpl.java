@@ -324,10 +324,13 @@ public class MatchServiceImpl extends BaseService<Match, UUID, MatchResponse> im
         if (!checkForBye)
             return;
 
-        // Structural bye: if no other match's winner edge also targets this match, there's no
-        // real opponent coming - auto-complete now and cascade.
-        List<Match> winnerSources = matchRepository.findByWinnerNextMatch_Id(targetMatch.getId());
-        if (winnerSources.size() == 1) {
+        // Structural bye: only auto-complete when this match has exactly one incoming feeder
+        // across winner edges, loser edges (e.g., double-elim drop-ins), and direct pool/wildcard
+        // slot sources.
+        int incomingFeeders = matchRepository.findByWinnerNextMatch_Id(targetMatch.getId()).size()
+                + matchRepository.findByLoserNextMatch_Id(targetMatch.getId()).size()
+                + bracketSlotSourceRepository.findByBracketMatch_Id(targetMatch.getId()).size();
+        if (incomingFeeders == 1) {
             targetMatch.setTeam1Score(0);
             targetMatch.setTeam2Score(0);
             targetMatch.setWinner(team);

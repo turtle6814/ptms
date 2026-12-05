@@ -3,6 +3,7 @@ package com.example.backend.tournament.service.impl;
 import com.example.backend.base.BaseService;
 import com.example.backend.enums.Role;
 import com.example.backend.event.dto.response.EventResponse;
+import com.example.backend.event.mapper.EventMapper;
 import com.example.backend.exception.ForbiddenException;
 import com.example.backend.tournament.dto.request.CreateTournamentRequest;
 import com.example.backend.tournament.dto.response.TournamentResponse;
@@ -15,6 +16,7 @@ import com.example.backend.user.entity.User;
 import com.example.backend.user.repository.UserRepository;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,14 +29,17 @@ public class TournamentServiceImpl extends BaseService<Tournament, UUID, Tournam
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
     private final TournamentMapper tournamentMapper;
+    private final EventMapper eventMapper;
 
     public TournamentServiceImpl(TournamentRepository tournamentRepository, UserRepository userRepository,
-                                  ModelMapper modelMapper, TournamentMapper tournamentMapper) {
+                                  ModelMapper modelMapper, TournamentMapper tournamentMapper,
+                                  EventMapper eventMapper) {
         super(tournamentRepository, tournamentMapper::toResponse, "Tournament", userRepository);
         this.tournamentRepository = tournamentRepository;
         this.userRepository = userRepository;
         this.modelMapper = modelMapper;
         this.tournamentMapper = tournamentMapper;
+        this.eventMapper = eventMapper;
     }
 
     @Override
@@ -90,10 +95,11 @@ public class TournamentServiceImpl extends BaseService<Tournament, UUID, Tournam
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<EventResponse> getEvents(UUID tournamentId) {
         Tournament tournament = findByIdOrThrow(tournamentId);
         return tournament.getEvents().stream()
-                .map(e -> modelMapper.map(e, EventResponse.class))
+                .map(eventMapper::toResponse)
                 .collect(Collectors.toList());
     }
 }

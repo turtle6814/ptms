@@ -6,15 +6,16 @@ import com.example.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-// ponytail: hardcoded seed passwords, fine for dev/demo since they're not real
-// user data; move to per-role env vars (or gate to non-prod profiles) before
-// deploying anywhere with real accounts.
+// Opt-in dev/demo account seeder. Disabled by default so production deployments never
+// create hardcoded privileged accounts; enable explicitly via app.seed-dev-accounts=true.
 @Component
+@ConditionalOnProperty(name = "app.seed-dev-accounts", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class RoleAccountSeeder implements CommandLineRunner {
@@ -34,7 +35,8 @@ public class RoleAccountSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         for (SeedAccount seed : SEED_ACCOUNTS) {
-            if (userRepository.existsByUsername(seed.username())) {
+            if (userRepository.existsByUsername(seed.username())
+                    || userRepository.existsByPhoneNumber(seed.phoneNumber())) {
                 continue;
             }
             User user = User.builder()

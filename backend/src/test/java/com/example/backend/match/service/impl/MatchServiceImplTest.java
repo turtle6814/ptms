@@ -1,13 +1,19 @@
 package com.example.backend.match.service.impl;
 
+import com.example.backend.enums.BracketSlot;
+import com.example.backend.enums.BracketType;
+import com.example.backend.enums.EventStatus;
 import com.example.backend.enums.MatchStatus;
+import com.example.backend.enums.MatchType;
 import com.example.backend.enums.Role;
 import com.example.backend.event.entity.Event;
+import com.example.backend.event.entity.Team;
 import com.example.backend.event.repository.EventRefereeRepository;
 import com.example.backend.event.repository.EventRepository;
 import com.example.backend.event.repository.PoolRepository;
 import com.example.backend.exception.ForbiddenException;
 import com.example.backend.match.dto.ScoreRules;
+import com.example.backend.match.dto.request.ScoreUpdateRequest;
 import com.example.backend.match.entity.Match;
 import com.example.backend.match.mapper.MatchMapper;
 import com.example.backend.match.repository.BracketSlotSourceRepository;
@@ -18,10 +24,14 @@ import com.example.backend.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -84,5 +94,148 @@ class MatchServiceImplTest {
 
         assertThrows(ForbiddenException.class,
                 () -> service.updateRules(match.getId(), new ScoreRules(), "mallory"));
+    }
+
+    @Test
+    void doubleElimDropInMatchDoesNotAutoCompleteAsStructuralBye() {
+        event.setStatus(EventStatus.ELIMINATION);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+
+        Team lbWinner = Team.builder().id(UUID.randomUUID()).name("A4").event(event).build();
+        Team lbLoser = Team.builder().id(UUID.randomUUID()).name("A3").event(event).build();
+
+        Match grandFinal1 = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.FINAL)
+                .bracketRound(1)
+                .status(MatchStatus.PENDING)
+                .build();
+        Match lbDropIn = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.LOSERS)
+                .bracketRound(2)
+                .status(MatchStatus.PENDING)
+                .winnerNextMatch(grandFinal1)
+                .winnerNextSlot(BracketSlot.TEAM2)
+                .build();
+        Match wbFinal = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(2)
+                .status(MatchStatus.PENDING)
+                .loserNextMatch(lbDropIn)
+                .loserNextSlot(BracketSlot.TEAM2)
+                .build();
+        Match lbRound1 = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.LOSERS)
+                .bracketRound(1)
+                .team1(lbWinner)
+                .team2(lbLoser)
+                .targetScore(15)
+                .winByTwo(true)
+                .scoreCap(21)
+                .status(MatchStatus.PENDING)
+                .winnerNextMatch(lbDropIn)
+                .winnerNextSlot(BracketSlot.TEAM1)
+                .build();
+
+        when(matchRepository.findById(lbRound1.getId())).thenReturn(Optional.of(lbRound1));
+        when(matchRepository.findByWinnerNextMatch_Id(lbDropIn.getId())).thenReturn(List.of(lbRound1));
+        when(matchRepository.findByLoserNextMatch_Id(lbDropIn.getId())).thenReturn(List.of(wbFinal));
+        when(bracketSlotSourceRepository.findByBracketMatch_Id(lbDropIn.getId())).thenReturn(Collections.emptyList());
+        when(matchRepository.findByEventId(event.getId())).thenReturn(List.of(lbRound1, wbFinal, lbDropIn, grandFinal1));
+
+        ScoreUpdateRequest request = new ScoreUpdateRequest();
+        request.setTeam1Score(15);
+        request.setTeam2Score(10);
+
+        service.updateScore(lbRound1.getId(), request, "alice");
+
+        assertEquals(lbWinner, lbDropIn.getTeam1());
+        assertEquals(MatchStatus.PENDING, lbDropIn.getStatus());
+        assertNull(lbDropIn.getWinner());
+        assertNull(grandFinal1.getTeam2());
+    }
+
+    @Test
+    void singleElimStructuralByeStillAutoCompletesAndAdvances() {
+        event.setStatus(EventStatus.ELIMINATION);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+
+        Team teamA = Team.builder().id(UUID.randomUUID()).name("A1").event(event).build();
+        Team teamB = Team.builder().id(UUID.randomUUID()).name("B2").event(event).build();
+
+        Match finals = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(3)
+                .status(MatchStatus.PENDING)
+                .build();
+        Match otherSemi = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(2)
+                .status(MatchStatus.PENDING)
+                .winnerNextMatch(finals)
+                .winnerNextSlot(BracketSlot.TEAM1)
+                .build();
+        Match byeSemi = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(2)
+                .status(MatchStatus.PENDING)
+                .winnerNextMatch(finals)
+                .winnerNextSlot(BracketSlot.TEAM2)
+                .build();
+        Match round1Match = Match.builder()
+                .id(UUID.randomUUID())
+                .event(event)
+                .matchType(MatchType.BRACKET)
+                .bracketType(BracketType.WINNERS)
+                .bracketRound(1)
+                .team1(teamA)
+                .team2(teamB)
+                .targetScore(15)
+                .winByTwo(true)
+                .scoreCap(21)
+                .status(MatchStatus.PENDING)
+                .winnerNextMatch(byeSemi)
+                .winnerNextSlot(BracketSlot.TEAM1)
+                .build();
+
+        when(matchRepository.findById(round1Match.getId())).thenReturn(Optional.of(round1Match));
+        when(matchRepository.findByWinnerNextMatch_Id(byeSemi.getId())).thenReturn(List.of(round1Match));
+        when(matchRepository.findByLoserNextMatch_Id(byeSemi.getId())).thenReturn(Collections.emptyList());
+        when(bracketSlotSourceRepository.findByBracketMatch_Id(byeSemi.getId())).thenReturn(Collections.emptyList());
+        when(matchRepository.findByWinnerNextMatch_Id(finals.getId())).thenReturn(List.of(otherSemi, byeSemi));
+        when(matchRepository.findByLoserNextMatch_Id(finals.getId())).thenReturn(Collections.emptyList());
+        when(bracketSlotSourceRepository.findByBracketMatch_Id(finals.getId())).thenReturn(Collections.emptyList());
+        when(matchRepository.findByEventId(event.getId())).thenReturn(List.of(round1Match, byeSemi, otherSemi, finals));
+
+        ScoreUpdateRequest request = new ScoreUpdateRequest();
+        request.setTeam1Score(15);
+        request.setTeam2Score(8);
+
+        service.updateScore(round1Match.getId(), request, "alice");
+
+        assertEquals(MatchStatus.COMPLETED, byeSemi.getStatus());
+        assertEquals(teamA, byeSemi.getWinner());
+        assertEquals(teamA, finals.getTeam2());
+        assertEquals(MatchStatus.PENDING, finals.getStatus());
     }
 }

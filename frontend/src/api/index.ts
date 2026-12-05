@@ -273,8 +273,14 @@ export function subscribeEvent(eventId: string, callback: (data: Event) => void)
     client.onConnect = () => {
         client.subscribe(`/topic/event/${eventId}`, (message) => {
             if (message.body) {
-                const event: Event = JSON.parse(message.body);
-                callback(event);
+                try {
+                    const event: Event = JSON.parse(message.body);
+                    if (event && typeof event.id === 'string' && Array.isArray(event.pools)) {
+                        callback(event);
+                    }
+                } catch (err) {
+                    console.error('Failed to parse WebSocket event payload:', err);
+                }
             }
         });
     };

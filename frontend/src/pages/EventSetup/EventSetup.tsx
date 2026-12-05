@@ -11,7 +11,7 @@ export function EventSetup() {
     const tournamentId = searchParams.get('tournamentId');
 
     const [eventName, setEventName] = useState('');
-    const [format, setFormat] = useState<EventFormat>('POOL_TO_ELIM');
+    const [format, setFormat] = useState<EventFormat>('POOL_TO_ELIMINATION');
     const [advancementPerPool, setAdvancementPerPool] = useState(2);
     const [wildcardCount, setWildcardCount] = useState(0);
 
@@ -195,10 +195,10 @@ export function EventSetup() {
                                 onChange={(e) => setFormat(e.target.value as EventFormat)}
                                 disabled={loading}
                             >
-                                <option value="POOL_TO_ELIM">Pool Play + Playoffs</option>
+                                <option value="POOL_TO_ELIMINATION">Pool Play + Playoffs</option>
                                 <option value="ROUND_ROBIN_ONLY">Round Robin Only</option>
                                 <option value="POOL_TO_SERIES_AB">Pool Play + Series A/B</option>
-                                <option value="POOL_TO_DOUBLE_ELIM">Pool Play + Double Elimination</option>
+                                <option value="POOL_TO_DOUBLE_ELIMINATION">Pool Play + Double Elimination</option>
                             </select>
                         </div>
 
