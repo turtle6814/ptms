@@ -9,6 +9,27 @@
     padding: 2rem;
 }
 
+.back-to-organizer-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 1.25rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.back-to-organizer-btn:hover {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+}
+
 .events-header {
     display: flex;
     justify-content: space-between;

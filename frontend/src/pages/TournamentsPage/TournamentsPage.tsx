@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Calendar, Plus, Trophy } from 'lucide-react';
+import { ArrowLeft, Calendar, Plus, Trophy } from 'lucide-react';
 import { Tournament } from '../../api/types';
 import { getTournaments, createTournament } from '../../api';
 import { Header } from '../../components/Header/Header';
@@ -91,6 +91,11 @@ export function TournamentsPage() {
             <Header />
 
             <main className="events-content">
+                <Link to="/organizer" className="back-to-organizer-btn">
+                    <ArrowLeft size={16} />
+                    Back
+                </Link>
+
                 <div className="events-header">
                     <div className="header-text">
                         <h1>Tournaments</h1>

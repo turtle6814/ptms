@@ -88,10 +88,6 @@ export function OrganizerDashboard() {
         setSearchParams({ id });
     };
 
-    const handleBackToOverview = () => {
-        setSearchParams({});
-    };
-
     const toggleTournamentExpand = (tournamentId: string) => {
         setExpandedTournaments(prev => {
             const next = new Set(prev);
@@ -247,14 +243,10 @@ export function OrganizerDashboard() {
                     </div>
                 ) : (
                     <div className="organizer-scoring-view">
-                        <button
-                            type="button"
-                            className="organizer-back-btn"
-                            onClick={handleBackToOverview}
-                        >
+                        <Link to="/tournaments" className="organizer-back-btn">
                             <ArrowLeft size={16} />
                             Back to Tournaments
-                        </button>
+                        </Link>
 
                         <EventScoringPanel
                             key={selectedEvent.id}
