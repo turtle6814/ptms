@@ -109,6 +109,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.5rem;
     padding: 0.45rem 0.6rem;
     border-radius: 8px;
     background: var(--bg-elevated);
@@ -125,6 +126,7 @@
     font-weight: 600;
     color: var(--text-primary);
     font-size: 0.9rem;
+    min-width: 0;
     word-break: break-word;
     /* Allow wrapping if really long */
 }
@@ -150,6 +152,7 @@
     font-size: 1.05rem;
     font-weight: 700;
     min-width: 2.1rem;
+    flex-shrink: 0;
     text-align: center;
     background: var(--text-primary);
     color: var(--bg-secondary);
@@ -265,6 +268,123 @@
     background: var(--accent-clay);
     color: white;
     border-color: var(--accent-clay);
+}
+
+/* Forfeit / Walkover Panel */
+.forfeit-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+    width: 100%;
+    min-width: 0;
+}
+
+.forfeit-type-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.forfeit-type-btn {
+    padding: 0.35rem 0.5rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.forfeit-type-btn:hover:not(.active) {
+    color: var(--text-primary);
+}
+
+.forfeit-type-btn.active {
+    background: var(--bg-card);
+    color: var(--accent-court-dark);
+    box-shadow: var(--shadow-sm);
+}
+
+.forfeit-prompt {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-top: 0.1rem;
+}
+
+.forfeit-winners {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.forfeit-winner-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0.7rem;
+    background: var(--accent-court);
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    box-shadow: 0 2px 6px rgba(47, 107, 82, 0.22);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.forfeit-winner-btn:hover:not(:disabled) {
+    background: var(--accent-court-dark);
+    transform: translateY(-1px);
+}
+
+.forfeit-winner-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.forfeit-winner-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.forfeit-winner-tag {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.forfeit-cancel-btn {
+    flex: none;
+    width: 100%;
+    padding: 0.45rem;
 }
 
 .tbd-message {

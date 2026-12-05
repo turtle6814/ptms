@@ -96,6 +96,8 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
         return null;
     };
     const matchOrder = getMatchOrder();
+    const showEditing = isAdmin && isEditing;
+    const showForfeiting = isAdmin && isForfeiting;
 
     return (
         <div className={`match-card ${match.status}`}>
@@ -104,14 +106,14 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
                     {matchOrder && <span className="match-order">{matchOrder}</span>}
                     {getStatusBadge()}
                 </div>
-                {isAdmin && !isEditing && !isForfeiting && match.team1Id && match.team2Id
+                {isAdmin && !showEditing && !showForfeiting && match.team1Id && match.team2Id
                     && (match.status === 'PENDING' || match.status === 'IN_PROGRESS') && (
                     <div className="match-actions">
-                        <button className="edit-btn" onClick={() => setIsEditing(true)}>
+                        <button type="button" className="edit-btn" title="Edit score" onClick={() => setIsEditing(true)}>
                             <Edit2 size={14} />
                         </button>
                         {onForfeit && (
-                            <button className="edit-btn" title="Forfeit / Walkover" onClick={() => setIsForfeiting(true)}>
+                            <button type="button" className="edit-btn" title="Forfeit / Walkover" onClick={() => setIsForfeiting(true)}>
                                 <Flag size={14} />
                             </button>
                         )}
@@ -122,7 +124,7 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
             <div className="teams-container">
                 <div className={`team-row ${match.winnerId && match.winnerId === match.team1Id ? 'winner' : ''}`}>
                     <span className="team-name">{team1Name}</span>
-                    {isEditing ? (
+                    {showEditing ? (
                         <input
                             type="number"
                             className="score-input"
@@ -142,7 +144,7 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
 
                 <div className={`team-row ${match.winnerId && match.winnerId === match.team2Id ? 'winner' : ''}`}>
                     <span className="team-name">{team2Name}</span>
-                    {isEditing ? (
+                    {showEditing ? (
                         <input
                             type="number"
                             className="score-input"
@@ -158,47 +160,77 @@ export function MatchCard({ match, teams, isAdmin = false, poolTeamIds, onScoreU
                 </div>
             </div>
 
-            {isEditing && (
+            {showEditing && (
                 <>
                     {scoreError && <div className="error-message">{scoreError}</div>}
                     <div className="edit-actions">
-                        <button className="save-btn" onClick={handleSave}>
+                        <button type="button" className="save-btn" onClick={handleSave}>
                             <Check size={16} /> Save
                         </button>
-                        <button className="cancel-btn" onClick={handleCancel}>
+                        <button type="button" className="cancel-btn" onClick={handleCancel}>
                             <X size={16} /> Cancel
                         </button>
                     </div>
                 </>
             )}
 
-            {isForfeiting && (
-                <div className="edit-actions">
-                    <select value={forfeitStatus} onChange={(e) => setForfeitStatus(e.target.value as 'FORFEIT' | 'WALKOVER')}>
-                        <option value="FORFEIT">Forfeit</option>
-                        <option value="WALKOVER">Walkover</option>
-                    </select>
+            {showForfeiting && (
+                <div className="forfeit-panel">
+                    <div className="forfeit-type-toggle" role="group" aria-label="Result type">
+                        <button
+                            type="button"
+                            className={`forfeit-type-btn${forfeitStatus === 'FORFEIT' ? ' active' : ''}`}
+                            aria-pressed={forfeitStatus === 'FORFEIT'}
+                            onClick={() => setForfeitStatus('FORFEIT')}
+                        >
+                            Forfeit
+                        </button>
+                        <button
+                            type="button"
+                            className={`forfeit-type-btn${forfeitStatus === 'WALKOVER' ? ' active' : ''}`}
+                            aria-pressed={forfeitStatus === 'WALKOVER'}
+                            onClick={() => setForfeitStatus('WALKOVER')}
+                        >
+                            Walkover
+                        </button>
+                    </div>
+
+                    <span className="forfeit-prompt">Select winner</span>
+
+                    <div className="forfeit-winners">
+                        <button
+                            type="button"
+                            className="forfeit-winner-btn"
+                            title={`${team1Name} wins`}
+                            disabled={!match.team1Id}
+                            onClick={() => match.team1Id && handleForfeit(match.team1Id, forfeitStatus)}
+                        >
+                            <span className="forfeit-winner-name">{team1Name}</span>
+                            <span className="forfeit-winner-tag">Wins</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="forfeit-winner-btn"
+                            title={`${team2Name} wins`}
+                            disabled={!match.team2Id}
+                            onClick={() => match.team2Id && handleForfeit(match.team2Id, forfeitStatus)}
+                        >
+                            <span className="forfeit-winner-name">{team2Name}</span>
+                            <span className="forfeit-winner-tag">Wins</span>
+                        </button>
+                    </div>
+
                     <button
-                        className="save-btn"
-                        disabled={!match.team1Id}
-                        onClick={() => match.team1Id && handleForfeit(match.team1Id, forfeitStatus)}
+                        type="button"
+                        className="cancel-btn forfeit-cancel-btn"
+                        onClick={() => setIsForfeiting(false)}
                     >
-                        {team1Name} wins
-                    </button>
-                    <button
-                        className="save-btn"
-                        disabled={!match.team2Id}
-                        onClick={() => match.team2Id && handleForfeit(match.team2Id, forfeitStatus)}
-                    >
-                        {team2Name} wins
-                    </button>
-                    <button className="cancel-btn" onClick={() => setIsForfeiting(false)}>
-                        <X size={16} /> Cancel
+                        <X size={15} /> Cancel
                     </button>
                 </div>
             )}
 
-            {isTBD && !isEditing && (
+            {isTBD && !showEditing && (
                 <div className="tbd-message">Waiting for previous match results</div>
             )}
         </div>
