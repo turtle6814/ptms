@@ -143,7 +143,7 @@ export interface EliminationBracket {
   grandFinalGame2?: Match | null;
 }
 
-export type EventFormat = 'POOL_TO_ELIM' | 'ROUND_ROBIN_ONLY' | 'POOL_TO_SERIES_AB' | 'POOL_TO_DOUBLE_ELIM';
+export type EventFormat = 'POOL_TO_ELIMINATION' | 'ROUND_ROBIN_ONLY' | 'POOL_TO_SERIES_AB' | 'POOL_TO_DOUBLE_ELIMINATION';
 
 export interface Event {
   id: string; // uuid

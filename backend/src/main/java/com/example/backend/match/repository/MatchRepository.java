@@ -18,6 +18,8 @@ public interface MatchRepository extends JpaRepository<Match, UUID> {
 
     List<Match> findByWinnerNextMatch_Id(UUID matchId);
 
+    List<Match> findByLoserNextMatch_Id(UUID matchId);
+
     Optional<Match> findByEventIdAndBracketTypeAndBracketRound(UUID eventId, BracketType bracketType,
             Integer bracketRound);
 }

@@ -10,4 +10,6 @@ public interface BracketSlotSourceRepository extends JpaRepository<BracketSlotSo
     List<BracketSlotSource> findBySourcePoolIdAndSourceRank(UUID sourcePoolId, int sourceRank);
 
     List<BracketSlotSource> findByBracketMatch_Event_IdAndWildcardRank(UUID eventId, Integer wildcardRank);
+
+    List<BracketSlotSource> findByBracketMatch_Id(UUID matchId);
 }

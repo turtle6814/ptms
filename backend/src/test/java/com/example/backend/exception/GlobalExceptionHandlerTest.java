@@ -8,9 +8,11 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Set;
 
@@ -54,5 +56,15 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("Description must not exceed 65535 characters", response.getBody().getError());
+    }
+
+    @Test
+    void handleNoResourceFound_returns404InsteadOf500() {
+        NoResourceFoundException ex = new NoResourceFoundException(HttpMethod.GET, "api/v1/does-not-exist", "");
+
+        ResponseEntity<ApiResponse<Void>> response = handler.handleNoResourceFound(ex);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertEquals("Resource not found", response.getBody().getError());
     }
 }
