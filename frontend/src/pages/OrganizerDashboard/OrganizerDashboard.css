@@ -441,17 +441,6 @@
     backdrop-filter: blur(8px);
 }
 
-.action-btn.refresh {
-    background: rgba(240, 231, 211, 0.8);
-    color: #a99c88;
-}
-
-.action-btn.refresh:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-primary);
-    border-color: rgba(169, 156, 136, 0.15);
-}
-
 .action-btn.share {
     background: linear-gradient(135deg, #2f6b52, #1e4635);
     color: white;

@@ -3,10 +3,9 @@ import { PoolStandings } from './PoolStandings/PoolStandings';
 import { MatchCard } from './MatchCard/MatchCard';
 import { EliminationBracket } from './EliminationBracket/EliminationBracket';
 import { TournamentTabs } from './TournamentTabs/TournamentTabs';
-import { getEventById, updateMatchScore, recordForfeit } from '../api';
+import { updateMatchScore, recordForfeit } from '../api';
 import { Event } from '../api/types';
 import { getStatusLabel, getStatusColor } from '../utils/eventStatus';
-import { RefreshCw } from 'lucide-react';
 import { useEventSubscription } from '../hooks/useEventSubscription';
 
 interface EventScoringPanelProps {
@@ -21,16 +20,6 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
     const [actionError, setActionError] = useState<string | null>(null);
 
     useEventSubscription(event, onEventUpdate);
-
-    const handleRefresh = async () => {
-        setActionError(null);
-        const response = await getEventById(event.id);
-        if (response.success) {
-            onEventUpdate(response.data);
-        } else {
-            setActionError(response.error);
-        }
-    };
 
     const handleScoreUpdate = async (matchId: string, team1Score: number, team2Score: number) => {
         setActionError(null);
@@ -69,12 +58,11 @@ export function EventScoringPanel({ event, canEdit, onEventUpdate, headerActions
                         {getStatusLabel(event.status)}
                     </span>
                 </div>
-                <div className="header-actions">
-                    <button className="action-btn refresh" onClick={handleRefresh}>
-                        <RefreshCw size={16} />
-                    </button>
-                    {headerActions}
-                </div>
+                {headerActions && (
+                    <div className="header-actions">
+                        {headerActions}
+                    </div>
+                )}
             </div>
 
             {actionError && <p className="error-message" style={{ marginBottom: '1rem' }}>{actionError}</p>}

@@ -345,7 +345,13 @@ export function generateShareableLink(tournamentId: string): string {
 // ================================
 import { Client } from '@stomp/stompjs';
 
-export function subscribeEvent(eventId: string, callback: (data: Event) => void): () => void {
+export function subscribeEvent(
+    eventId: string,
+    callback: (data: Event) => void,
+    onReconnect?: () => void
+): () => void {
+    let hasConnectedOnce = false;
+
     const client = new Client({
         brokerURL: import.meta.env.VITE_WS_URL || `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`,
         reconnectDelay: 5000,
@@ -354,6 +360,9 @@ export function subscribeEvent(eventId: string, callback: (data: Event) => void)
     });
 
     client.onConnect = () => {
+        const isReconnect = hasConnectedOnce;
+        hasConnectedOnce = true;
+
         client.subscribe(`/topic/event/${eventId}`, (message) => {
             if (message.body) {
                 try {
@@ -366,6 +375,10 @@ export function subscribeEvent(eventId: string, callback: (data: Event) => void)
                 }
             }
         });
+
+        if (isReconnect) {
+            onReconnect?.();
+        }
     };
 
     client.onStompError = (frame) => {
