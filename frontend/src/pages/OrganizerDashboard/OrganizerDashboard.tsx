@@ -14,7 +14,7 @@ import {
 import { Event, OrganizerDashboard as OrganizerDashboardData } from '../../api/types';
 import { getStatusLabel, getStatusColor } from '../../utils/eventStatus';
 import { useAuth } from '../../context/useAuth';
-import { Share2, Users, ChevronDown, ChevronRight, ArrowLeft, Calendar, Trophy, Activity, CheckCircle2 } from 'lucide-react';
+import { Share2, Users, ChevronDown, ChevronRight, ArrowLeft, Calendar } from 'lucide-react';
 import './OrganizerDashboard.css';
 
 export function OrganizerDashboard() {
@@ -121,39 +121,6 @@ export function OrganizerDashboard() {
             <main className="organizer-content">
                 {!selectedEvent ? (
                     <div className="organizer-overview">
-                        {dashboard && (
-                            <div className="organizer-kpi-grid">
-                                <div className="organizer-kpi-card">
-                                    <span className="kpi-icon"><Calendar size={18} /></span>
-                                    <div>
-                                        <span className="kpi-label">Tournaments</span>
-                                        <strong className="kpi-value">{dashboard.totalTournaments}</strong>
-                                    </div>
-                                </div>
-                                <div className="organizer-kpi-card">
-                                    <span className="kpi-icon"><Trophy size={18} /></span>
-                                    <div>
-                                        <span className="kpi-label">Active / Total Events</span>
-                                        <strong className="kpi-value">{dashboard.activeEvents} / {dashboard.totalEvents}</strong>
-                                    </div>
-                                </div>
-                                <div className="organizer-kpi-card">
-                                    <span className="kpi-icon"><CheckCircle2 size={18} /></span>
-                                    <div>
-                                        <span className="kpi-label">Completed Matches</span>
-                                        <strong className="kpi-value">{dashboard.completedMatches} / {dashboard.totalMatches}</strong>
-                                    </div>
-                                </div>
-                                <div className="organizer-kpi-card">
-                                    <span className="kpi-icon"><Activity size={18} /></span>
-                                    <div>
-                                        <span className="kpi-label">Teams / Referees</span>
-                                        <strong className="kpi-value">{dashboard.totalTeams} / {dashboard.assignedRefereesCount}</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
                         {tournamentsWithEvents.length === 0 ? (
                             <EmptyState
                                 className="empty-state--fill"
@@ -170,7 +137,7 @@ export function OrganizerDashboard() {
                             <section className="organizer-tournaments-section">
                                 <div className="organizer-section-header">
                                     <div>
-                                        <h2>Select an event</h2>
+                                        <h1>Select an event</h1>
                                         <p>Expand a tournament below to choose an event and enter scores.</p>
                                     </div>
                                     <Link to="/tournaments" className="organizer-manage-link">
