@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Calendar, Plus, Trophy } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calendar, Plus, Trophy } from 'lucide-react';
 import { Tournament } from '../../api/types';
 import { getTournaments, createTournament } from '../../api';
 import { Header } from '../../components/Header/Header';
@@ -8,7 +8,13 @@ import { LoadingState } from '../../components/LoadingState/LoadingState';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { Modal } from '../../components/Modal/Modal';
 import { CharacterCounter } from '../../components/CharacterCounter/CharacterCounter';
+import { focusFieldById } from '../../utils/formFocus';
 import './TournamentsPage.css';
+
+interface TournamentFormErrors {
+    name?: string;
+    endDate?: string;
+}
 
 const NAME_MAX_LENGTH = 255;
 const DESCRIPTION_MAX_LENGTH = 65535;
@@ -23,6 +29,7 @@ export function TournamentsPage() {
     const [newStartDate, setNewStartDate] = useState('');
     const [newEndDate, setNewEndDate] = useState('');
     const [error, setError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState<TournamentFormErrors>({});
 
     const nameOverLimit = newTournamentName.length > NAME_MAX_LENGTH;
     const descriptionOverLimit = newTournamentDescription.length > DESCRIPTION_MAX_LENGTH;
@@ -44,10 +51,21 @@ export function TournamentsPage() {
         e.preventDefault();
         setError('');
 
+        const nextErrors: TournamentFormErrors = {};
         if (!newTournamentName.trim()) {
-            setError('Tournament name is required');
+            nextErrors.name = 'Tournament name is required';
+        }
+        if (newStartDate && newEndDate && newEndDate < newStartDate) {
+            nextErrors.endDate = 'End date cannot be before start date';
+        }
+
+        if (nextErrors.name || nextErrors.endDate) {
+            setFieldErrors(nextErrors);
+            focusFieldById(nextErrors.name ? 'tournamentName' : 'tournamentEndDate');
             return;
         }
+
+        setFieldErrors({});
 
         const result = await createTournament({
             name: newTournamentName.trim(),
@@ -163,9 +181,9 @@ export function TournamentsPage() {
 
             {/* Create Tournament Modal */}
             {showCreateModal && (
-                <Modal onClose={() => setShowCreateModal(false)}>
+                <Modal onClose={() => { setShowCreateModal(false); setFieldErrors({}); setError(''); }}>
                     <h2>Create New Tournament</h2>
-                    <form onSubmit={handleCreateTournament}>
+                    <form onSubmit={handleCreateTournament} noValidate>
                         <div className="form-group">
                             <label htmlFor="tournamentName">
                                 Tournament Name<span className="required-mark" aria-hidden="true">*</span>
@@ -174,12 +192,25 @@ export function TournamentsPage() {
                                 id="tournamentName"
                                 type="text"
                                 value={newTournamentName}
-                                onChange={e => setNewTournamentName(e.target.value)}
+                                onChange={e => {
+                                    setNewTournamentName(e.target.value);
+                                    if (fieldErrors.name) {
+                                        setFieldErrors(prev => ({ ...prev, name: undefined }));
+                                    }
+                                }}
                                 placeholder="e.g., Summer Pickleball Championship 2026"
                                 maxLength={NAME_MAX_LENGTH}
-                                className={nameOverLimit ? 'input-error' : ''}
+                                className={nameOverLimit || fieldErrors.name ? 'input-error' : ''}
+                                aria-invalid={Boolean(nameOverLimit || fieldErrors.name)}
+                                aria-describedby={fieldErrors.name ? 'tournament-name-error' : undefined}
                                 autoFocus
                             />
+                            {fieldErrors.name && (
+                                <p id="tournament-name-error" className="field-error" role="alert">
+                                    <AlertCircle size={14} />
+                                    <span>{fieldErrors.name}</span>
+                                </p>
+                            )}
                             <CharacterCounter current={newTournamentName.length} max={NAME_MAX_LENGTH} />
                         </div>
                         <div className="form-group">
@@ -202,7 +233,12 @@ export function TournamentsPage() {
                                     id="tournamentStartDate"
                                     type="date"
                                     value={newStartDate}
-                                    onChange={e => setNewStartDate(e.target.value)}
+                                    onChange={e => {
+                                        setNewStartDate(e.target.value);
+                                        if (fieldErrors.endDate) {
+                                            setFieldErrors(prev => ({ ...prev, endDate: undefined }));
+                                        }
+                                    }}
                                 />
                             </div>
                             <div>
@@ -212,23 +248,37 @@ export function TournamentsPage() {
                                     type="date"
                                     value={newEndDate}
                                     min={newStartDate || undefined}
-                                    onChange={e => setNewEndDate(e.target.value)}
+                                    onChange={e => {
+                                        setNewEndDate(e.target.value);
+                                        if (fieldErrors.endDate) {
+                                            setFieldErrors(prev => ({ ...prev, endDate: undefined }));
+                                        }
+                                    }}
+                                    className={fieldErrors.endDate ? 'input-error' : ''}
+                                    aria-invalid={Boolean(fieldErrors.endDate)}
+                                    aria-describedby={fieldErrors.endDate ? 'tournament-end-date-error' : undefined}
                                 />
+                                {fieldErrors.endDate && (
+                                    <p id="tournament-end-date-error" className="field-error" role="alert">
+                                        <AlertCircle size={14} />
+                                        <span>{fieldErrors.endDate}</span>
+                                    </p>
+                                )}
                             </div>
                         </div>
-                        {error && <p className="error-message">{error}</p>}
+                        {error && <p className="error-message" role="alert">{error}</p>}
                         <div className="modal-actions">
                             <button
                                 type="button"
                                 className="modal-btn-secondary"
-                                onClick={() => setShowCreateModal(false)}
+                                onClick={() => { setShowCreateModal(false); setFieldErrors({}); setError(''); }}
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 className="modal-btn-primary"
-                                disabled={!newTournamentName.trim() || nameOverLimit || descriptionOverLimit}
+                                disabled={nameOverLimit || descriptionOverLimit}
                             >
                                 Create Tournament
                             </button>

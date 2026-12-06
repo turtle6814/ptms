@@ -212,7 +212,8 @@
 }
 
 .edit-name-input.input-error,
-.edit-description-input.input-error {
+.edit-description-input.input-error,
+.edit-form input.input-error {
     border-color: #dc2626;
 }
 

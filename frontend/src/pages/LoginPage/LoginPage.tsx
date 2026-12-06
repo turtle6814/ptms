@@ -4,12 +4,19 @@ import { LogIn, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { Header } from '../../components/Header/Header';
 import { getHomeRoute } from '../../utils/roleHome';
+import { focusFieldById } from '../../utils/formFocus';
 import './LoginPage.css';
+
+interface LoginFieldErrors {
+    phoneNumber?: string;
+    password?: string;
+}
 
 export function LoginPage() {
     const [phoneNumber, setPhoneNumber] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
     const [isLoading, setIsLoading] = useState(false);
 
     const { login } = useAuth();
@@ -19,11 +26,21 @@ export function LoginPage() {
         e.preventDefault();
         setError(null);
 
-        if (!phoneNumber.trim() || !password.trim()) {
-            setError('Please fill in all fields');
+        const nextErrors: LoginFieldErrors = {};
+        if (!phoneNumber.trim()) {
+            nextErrors.phoneNumber = 'Please enter your phone number';
+        }
+        if (!password.trim()) {
+            nextErrors.password = 'Please enter your password';
+        }
+
+        if (nextErrors.phoneNumber || nextErrors.password) {
+            setFieldErrors(nextErrors);
+            focusFieldById(nextErrors.phoneNumber ? 'phoneNumber' : 'password');
             return;
         }
 
+        setFieldErrors({});
         setIsLoading(true);
         try {
             const result = await login(phoneNumber, password);
@@ -52,9 +69,9 @@ export function LoginPage() {
                         <p>Sign in to manage your tournaments</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="login-form">
+                    <form onSubmit={handleSubmit} className="login-form" noValidate>
                         {error && (
-                            <div className="error-message">
+                            <div className="error-message" role="alert">
                                 <AlertCircle size={16} />
                                 <span>{error}</span>
                             </div>
@@ -70,11 +87,25 @@ export function LoginPage() {
                                 type="tel"
                                 id="phoneNumber"
                                 value={phoneNumber}
-                                onChange={(e) => setPhoneNumber(e.target.value)}
+                                onChange={(e) => {
+                                    setPhoneNumber(e.target.value);
+                                    if (fieldErrors.phoneNumber) {
+                                        setFieldErrors((prev) => ({ ...prev, phoneNumber: undefined }));
+                                    }
+                                }}
                                 placeholder="Enter your phone number"
                                 autoComplete="tel"
+                                className={fieldErrors.phoneNumber ? 'input-error' : undefined}
+                                aria-invalid={Boolean(fieldErrors.phoneNumber)}
+                                aria-describedby={fieldErrors.phoneNumber ? 'login-phone-error' : undefined}
                                 disabled={isLoading}
                             />
+                            {fieldErrors.phoneNumber && (
+                                <p id="login-phone-error" className="field-error" role="alert">
+                                    <AlertCircle size={14} />
+                                    <span>{fieldErrors.phoneNumber}</span>
+                                </p>
+                            )}
                         </div>
 
                         <div className="form-group">
@@ -87,11 +118,25 @@ export function LoginPage() {
                                 type="password"
                                 id="password"
                                 value={password}
-                                onChange={(e) => setPassword(e.target.value)}
+                                onChange={(e) => {
+                                    setPassword(e.target.value);
+                                    if (fieldErrors.password) {
+                                        setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                                    }
+                                }}
                                 placeholder="Enter your password"
                                 autoComplete="current-password"
+                                className={fieldErrors.password ? 'input-error' : undefined}
+                                aria-invalid={Boolean(fieldErrors.password)}
+                                aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
                                 disabled={isLoading}
                             />
+                            {fieldErrors.password && (
+                                <p id="login-password-error" className="field-error" role="alert">
+                                    <AlertCircle size={14} />
+                                    <span>{fieldErrors.password}</span>
+                                </p>
+                            )}
                         </div>
 
                         <button
