@@ -132,7 +132,10 @@ export function TournamentDetailPage() {
                 <Header />
                 <div className="error-state">
                     <h2>Tournament Not Found</h2>
-                    <Link to="/tournaments" className="back-link">← Back to Tournaments</Link>
+                    <Link to="/tournaments" className="back-nav">
+                        <ArrowLeft size={16} />
+                        Back
+                    </Link>
                 </div>
             </div>
         );
@@ -145,8 +148,8 @@ export function TournamentDetailPage() {
             <main className="event-detail-content">
                 {/* Back Navigation */}
                 <Link to="/tournaments" className="back-nav">
-                    <ArrowLeft size={20} />
-                    Back to Tournaments
+                    <ArrowLeft size={16} />
+                    Back
                 </Link>
 
                 {/* Tournament Header */}
@@ -157,56 +160,82 @@ export function TournamentDetailPage() {
 
                     <div className="event-header-content">
                         {isEditing ? (
-                            <div className="edit-form">
-                                <label htmlFor="editTournamentName" className="edit-field-label">
-                                    Tournament Name<span className="required-mark" aria-hidden="true">*</span>
-                                </label>
-                                <input
-                                    id="editTournamentName"
-                                    type="text"
-                                    value={editName}
-                                    onChange={e => {
-                                        setEditName(e.target.value);
-                                        if (editFieldErrors.name) {
-                                            setEditFieldErrors(prev => ({ ...prev, name: undefined }));
-                                        }
-                                    }}
-                                    className={`edit-name-input${editNameOverLimit || editFieldErrors.name ? ' input-error' : ''}`}
-                                    aria-invalid={Boolean(editNameOverLimit || editFieldErrors.name)}
-                                    aria-describedby={editFieldErrors.name ? 'edit-tournament-name-error' : undefined}
-                                    placeholder="Tournament name"
-                                    maxLength={NAME_MAX_LENGTH}
-                                    autoFocus
-                                />
-                                {editFieldErrors.name && (
-                                    <p id="edit-tournament-name-error" className="field-error" role="alert">
-                                        <AlertCircle size={14} />
-                                        <span>{editFieldErrors.name}</span>
-                                    </p>
-                                )}
-                                <CharacterCounter current={editName.length} max={NAME_MAX_LENGTH} />
-                                <textarea
-                                    value={editDescription}
-                                    onChange={e => setEditDescription(e.target.value)}
-                                    className={`edit-description-input${editDescriptionOverLimit ? ' input-error' : ''}`}
-                                    placeholder="Description (optional)"
-                                    rows={2}
-                                    maxLength={DESCRIPTION_MAX_LENGTH}
-                                />
-                                <CharacterCounter current={editDescription.length} max={DESCRIPTION_MAX_LENGTH} />
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.5rem' }}>
+                            <form
+                                className="edit-form"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    handleSaveEdit();
+                                }}
+                                noValidate
+                            >
+                                <div className="edit-field">
+                                    <label htmlFor="editTournamentName" className="edit-field-label">
+                                        Tournament Name<span className="required-mark" aria-hidden="true">*</span>
+                                    </label>
                                     <input
-                                        type="date"
-                                        value={editStartDate}
+                                        id="editTournamentName"
+                                        type="text"
+                                        value={editName}
                                         onChange={e => {
-                                            setEditStartDate(e.target.value);
-                                            if (editFieldErrors.endDate) {
-                                                setEditFieldErrors(prev => ({ ...prev, endDate: undefined }));
+                                            setEditName(e.target.value);
+                                            if (editFieldErrors.name) {
+                                                setEditFieldErrors(prev => ({ ...prev, name: undefined }));
                                             }
                                         }}
-                                        aria-label="Start Date"
+                                        className={`edit-input edit-name-input${editNameOverLimit || editFieldErrors.name ? ' input-error' : ''}`}
+                                        aria-invalid={Boolean(editNameOverLimit || editFieldErrors.name)}
+                                        aria-describedby={editFieldErrors.name ? 'edit-tournament-name-error' : undefined}
+                                        placeholder="e.g., Summer Pickleball Championship 2026"
+                                        maxLength={NAME_MAX_LENGTH}
+                                        autoFocus
                                     />
-                                    <div>
+                                    {editFieldErrors.name && (
+                                        <p id="edit-tournament-name-error" className="field-error" role="alert">
+                                            <AlertCircle size={14} />
+                                            <span>{editFieldErrors.name}</span>
+                                        </p>
+                                    )}
+                                    <CharacterCounter current={editName.length} max={NAME_MAX_LENGTH} />
+                                </div>
+
+                                <div className="edit-field">
+                                    <label htmlFor="editTournamentDescription" className="edit-field-label">
+                                        Description (optional)
+                                    </label>
+                                    <textarea
+                                        id="editTournamentDescription"
+                                        value={editDescription}
+                                        onChange={e => setEditDescription(e.target.value)}
+                                        className={`edit-input edit-description-input${editDescriptionOverLimit ? ' input-error' : ''}`}
+                                        placeholder="Describe your tournament..."
+                                        rows={3}
+                                        maxLength={DESCRIPTION_MAX_LENGTH}
+                                    />
+                                    <CharacterCounter current={editDescription.length} max={DESCRIPTION_MAX_LENGTH} />
+                                </div>
+
+                                <div className="edit-dates-grid">
+                                    <div className="edit-field">
+                                        <label htmlFor="editTournamentStartDate" className="edit-field-label">
+                                            Start Date (optional)
+                                        </label>
+                                        <input
+                                            id="editTournamentStartDate"
+                                            type="date"
+                                            value={editStartDate}
+                                            onChange={e => {
+                                                setEditStartDate(e.target.value);
+                                                if (editFieldErrors.endDate) {
+                                                    setEditFieldErrors(prev => ({ ...prev, endDate: undefined }));
+                                                }
+                                            }}
+                                            className="edit-input"
+                                        />
+                                    </div>
+                                    <div className="edit-field">
+                                        <label htmlFor="editTournamentEndDate" className="edit-field-label">
+                                            End Date (optional)
+                                        </label>
                                         <input
                                             id="editTournamentEndDate"
                                             type="date"
@@ -218,10 +247,9 @@ export function TournamentDetailPage() {
                                                     setEditFieldErrors(prev => ({ ...prev, endDate: undefined }));
                                                 }
                                             }}
-                                            className={editFieldErrors.endDate ? 'input-error' : undefined}
+                                            className={`edit-input${editFieldErrors.endDate ? ' input-error' : ''}`}
                                             aria-invalid={Boolean(editFieldErrors.endDate)}
                                             aria-describedby={editFieldErrors.endDate ? 'edit-tournament-end-date-error' : undefined}
-                                            aria-label="End Date"
                                         />
                                         {editFieldErrors.endDate && (
                                             <p id="edit-tournament-end-date-error" className="field-error" role="alert">
@@ -231,10 +259,13 @@ export function TournamentDetailPage() {
                                         )}
                                     </div>
                                 </div>
+
                                 {editError && <p className="error-message" role="alert">{editError}</p>}
+
                                 <div className="edit-actions">
                                     <button
-                                        className="btn-icon btn-cancel"
+                                        type="button"
+                                        className="edit-btn-cancel"
                                         onClick={() => {
                                             setEditName(tournament.name);
                                             setEditDescription(tournament.description || '');
@@ -245,17 +276,19 @@ export function TournamentDetailPage() {
                                             setEditFieldErrors({});
                                         }}
                                     >
-                                        <X size={18} />
+                                        <X size={16} />
+                                        Cancel
                                     </button>
                                     <button
-                                        className="btn-icon btn-save"
-                                        onClick={handleSaveEdit}
+                                        type="submit"
+                                        className="edit-btn-save"
                                         disabled={editNameOverLimit || editDescriptionOverLimit}
                                     >
-                                        <Check size={18} />
+                                        <Check size={16} />
+                                        Save Changes
                                     </button>
                                 </div>
-                            </div>
+                            </form>
                         ) : (
                             <>
                                 <h1 title={tournament.name}>{tournament.name}</h1>

@@ -245,7 +245,7 @@ export function OrganizerDashboard() {
                     <div className="organizer-scoring-view">
                         <Link to="/tournaments" className="organizer-back-btn">
                             <ArrowLeft size={16} />
-                            Back to Tournaments
+                            Back
                         </Link>
 
                         <EventScoringPanel
