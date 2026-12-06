@@ -87,7 +87,9 @@ export function SignupPage() {
 
                         <div className="form-group">
                             <label htmlFor="username">
-                                Username
+                                <span>
+                                    Username<span className="required-mark" aria-hidden="true">*</span>
+                                </span>
                             </label>
                             <input
                                 type="text"
@@ -102,7 +104,9 @@ export function SignupPage() {
 
                         <div className="form-group">
                             <label htmlFor="phoneNumber">
-                                Phone Number
+                                <span>
+                                    Phone Number<span className="required-mark" aria-hidden="true">*</span>
+                                </span>
                             </label>
                             <input
                                 type="tel"
@@ -144,7 +148,9 @@ export function SignupPage() {
 
                         <div className="form-group">
                             <label htmlFor="password">
-                                Password
+                                <span>
+                                    Password<span className="required-mark" aria-hidden="true">*</span>
+                                </span>
                             </label>
                             <input
                                 type="password"
@@ -159,7 +165,9 @@ export function SignupPage() {
 
                         <div className="form-group">
                             <label htmlFor="confirmPassword">
-                                Confirm Password
+                                <span>
+                                    Confirm Password<span className="required-mark" aria-hidden="true">*</span>
+                                </span>
                                 {isPasswordMatch && (
                                     <CheckCircle size={14} className="password-match-icon" />
                                 )}

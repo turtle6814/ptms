@@ -140,7 +140,11 @@ export function TournamentDetailPage() {
                     <div className="event-header-content">
                         {isEditing ? (
                             <div className="edit-form">
+                                <label htmlFor="editTournamentName" className="edit-field-label">
+                                    Tournament Name<span className="required-mark" aria-hidden="true">*</span>
+                                </label>
                                 <input
+                                    id="editTournamentName"
                                     type="text"
                                     value={editName}
                                     onChange={e => setEditName(e.target.value)}

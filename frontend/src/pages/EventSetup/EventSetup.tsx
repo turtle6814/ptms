@@ -174,7 +174,9 @@ export function EventSetup() {
                             <h2>Event Details</h2>
                         </div>
                         <div className="input-group">
-                            <label htmlFor="name">Event Name</label>
+                            <label htmlFor="name">
+                                Event Name<span className="required-mark" aria-hidden="true">*</span>
+                            </label>
                             <input
                                 type="text"
                                 id="name"
@@ -187,7 +189,9 @@ export function EventSetup() {
                         </div>
 
                         <div className="input-group">
-                            <label htmlFor="format">Format</label>
+                            <label htmlFor="format">
+                                Format<span className="required-mark" aria-hidden="true">*</span>
+                            </label>
                             <select
                                 id="format"
                                 value={format}
@@ -202,7 +206,9 @@ export function EventSetup() {
                         </div>
 
                         <div className="input-group">
-                            <label htmlFor="advancementPerPool">Teams Advancing Per Pool</label>
+                            <label htmlFor="advancementPerPool">
+                                Teams Advancing Per Pool<span className="required-mark" aria-hidden="true">*</span>
+                            </label>
                             <input
                                 type="number"
                                 id="advancementPerPool"

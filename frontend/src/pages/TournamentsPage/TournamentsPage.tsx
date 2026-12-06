@@ -167,7 +167,9 @@ export function TournamentsPage() {
                     <h2>Create New Tournament</h2>
                     <form onSubmit={handleCreateTournament}>
                         <div className="form-group">
-                            <label htmlFor="tournamentName">Tournament Name *</label>
+                            <label htmlFor="tournamentName">
+                                Tournament Name<span className="required-mark" aria-hidden="true">*</span>
+                            </label>
                             <input
                                 id="tournamentName"
                                 type="text"
