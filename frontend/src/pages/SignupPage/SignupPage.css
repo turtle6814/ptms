@@ -183,6 +183,15 @@
     border-color: rgba(47, 107, 82, 0.5);
 }
 
+.form-group input.input-error {
+    border-color: #dc2626;
+}
+
+.form-group input.input-error:focus {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
 .form-group input.input-match:focus {
     border-color: var(--success);
     box-shadow: 0 0 0 3px rgba(47, 107, 82, 0.2);

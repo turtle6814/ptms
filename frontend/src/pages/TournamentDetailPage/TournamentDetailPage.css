@@ -24,28 +24,25 @@
     color: var(--text-primary);
 }
 
-.back-link {
-    color: #3c8267;
-    text-decoration: none;
-}
-
-.back-link:hover {
-    text-decoration: underline;
-}
-
 /* Back Navigation */
 .back-nav {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1.5rem;
-    color: #a99c88;
+    gap: 0.45rem;
+    margin-bottom: 1.25rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
     text-decoration: none;
-    font-weight: 500;
-    transition: color 0.2s ease;
+    transition: background 0.15s ease, color 0.15s ease;
 }
 
 .back-nav:hover {
+    background: var(--bg-elevated);
     color: var(--text-primary);
 }
 
@@ -54,9 +51,10 @@
     display: flex;
     gap: 1.5rem;
     padding: 2rem;
-    background: rgba(240, 231, 211, 0.8);
-    border: 1px solid rgba(169, 156, 136, 0.25);
+    background: var(--bg-card);
+    border: 1px solid var(--line);
     border-radius: 20px;
+    box-shadow: var(--shadow-sm);
     margin-bottom: 2rem;
 }
 
@@ -89,7 +87,7 @@
 
 .event-header-content .event-description {
     margin: 0.5rem 0 0;
-    color: #a99c88;
+    color: var(--text-muted);
     line-height: 1.5;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -125,16 +123,16 @@
     justify-content: center;
     width: 40px;
     height: 40px;
-    background: rgba(169, 156, 136, 0.1);
-    border: 1px solid rgba(169, 156, 136, 0.15);
+    background: var(--bg-elevated);
+    border: 1px solid var(--line);
     border-radius: 10px;
-    color: #a99c88;
+    color: var(--text-muted);
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
 .btn-icon:hover {
-    background: rgba(169, 156, 136, 0.15);
+    background: rgba(169, 156, 136, 0.2);
     color: var(--text-primary);
 }
 
@@ -145,88 +143,158 @@
 }
 
 .btn-icon.btn-danger:hover {
-    background: rgba(193, 85, 59, 0.2);
-}
-
-.btn-icon.btn-save {
-    background: rgba(47, 107, 82, 0.1);
-    border-color: rgba(47, 107, 82, 0.2);
-    color: #2f6b52;
-}
-
-.btn-icon.btn-save:hover {
-    background: rgba(47, 107, 82, 0.2);
-}
-
-.btn-icon.btn-save:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.btn-icon.btn-cancel {
-    background: rgba(193, 85, 59, 0.1);
-    border-color: rgba(193, 85, 59, 0.2);
-    color: #c1553b;
+    background: #dc2626;
+    border-color: #dc2626;
+    color: white;
 }
 
 /* Edit Form */
 .edit-form {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 1.15rem;
+}
+
+.edit-field {
+    display: flex;
+    flex-direction: column;
+}
+
+.edit-field-label {
+    display: block;
+    margin-bottom: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.edit-input {
+    width: 100%;
+    padding: 0.8rem 1rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.edit-input::placeholder {
+    color: var(--text-muted);
+}
+
+.edit-input:focus {
+    outline: none;
+    border-color: var(--accent-court-bright);
+    box-shadow: 0 0 0 3px rgba(47, 107, 82, 0.15);
+}
+
+.edit-input.input-error {
+    border-color: #dc2626;
+    background-color: rgba(220, 38, 38, 0.04);
+}
+
+.edit-input.input-error:focus {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
 }
 
 .edit-name-input {
-    padding: 0.75rem 1rem;
-    background: rgba(240, 231, 211, 0.8);
-    border: 1px solid rgba(169, 156, 136, 0.2);
-    border-radius: 10px;
-    color: var(--text-primary);
-    font-size: 1.25rem;
+    font-size: 1.1rem;
     font-weight: 600;
 }
 
 .edit-description-input {
-    padding: 0.75rem 1rem;
-    background: rgba(240, 231, 211, 0.8);
-    border: 1px solid rgba(169, 156, 136, 0.2);
-    border-radius: 10px;
-    color: var(--text-primary);
-    font-size: 1rem;
     resize: vertical;
+    min-height: 88px;
 }
 
-.edit-name-input:focus,
-.edit-description-input:focus {
-    outline: none;
-    border-color: #3c8267;
-}
-
-.edit-name-input.input-error,
-.edit-description-input.input-error {
-    border-color: #dc2626;
+.edit-dates-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
 }
 
 .edit-actions {
     display: flex;
-    gap: 0.5rem;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 0.35rem;
+}
+
+.edit-btn-cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.7rem 1.25rem;
+    background: rgba(169, 156, 136, 0.12);
+    border: 1px solid rgba(169, 156, 136, 0.25);
+    border-radius: 10px;
+    color: var(--text-secondary);
+    font-size: 0.925rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.edit-btn-cancel:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}
+
+.edit-btn-save {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.7rem 1.35rem;
+    background: linear-gradient(135deg, var(--accent-court-bright), var(--accent-court));
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-size: 0.925rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.edit-btn-save:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(47, 107, 82, 0.4);
+}
+
+.edit-btn-save:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
 }
 
 .error-message {
     margin: 0;
     padding: 0.75rem 1rem;
-    background: rgba(193, 85, 59, 0.1);
-    border: 1px solid rgba(193, 85, 59, 0.3);
-    border-radius: 8px;
-    color: #c1553b;
+    background: #fdf2f0;
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    border-radius: 10px;
+    color: #b91c1c;
     font-size: 0.875rem;
+    font-weight: 500;
 }
 
 /* Tournaments Section */
 .tournaments-section {
-    background: rgba(240, 231, 211, 0.6);
-    border: 1px solid rgba(169, 156, 136, 0.25);
+    background: var(--bg-card);
+    border: 1px solid var(--line);
     border-radius: 20px;
+    box-shadow: var(--shadow-sm);
     padding: 1.5rem;
 }
 
@@ -293,16 +361,16 @@
 
 .tournament-card {
     position: relative;
-    background: rgba(240, 231, 211, 0.6);
-    border: 1px solid rgba(169, 156, 136, 0.25);
+    background: rgba(240, 231, 211, 0.45);
+    border: 1px solid var(--line);
     border-radius: 12px;
     overflow: hidden;
     transition: all 0.2s ease;
 }
 
 .tournament-card:hover {
-    background: rgba(240, 231, 211, 0.6);
-    border-color: rgba(169, 156, 136, 0.15);
+    background: var(--bg-elevated);
+    border-color: rgba(47, 107, 82, 0.35);
 }
 
 .tournament-card-content {
@@ -430,5 +498,18 @@
 
     .remove-tournament-btn {
         opacity: 1;
+    }
+
+    .edit-dates-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-actions {
+        flex-direction: column-reverse;
+    }
+
+    .edit-btn-cancel,
+    .edit-btn-save {
+        width: 100%;
     }
 }

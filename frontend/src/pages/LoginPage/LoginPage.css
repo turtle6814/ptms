@@ -169,6 +169,15 @@
     box-shadow: 0 0 0 3px rgba(60, 130, 103, 0.2);
 }
 
+.form-group input.input-error {
+    border-color: #dc2626;
+}
+
+.form-group input.input-error:focus {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
 .form-group input:disabled {
     opacity: 0.6;
     cursor: not-allowed;
