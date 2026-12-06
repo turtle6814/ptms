@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { createEvent } from '../../api';
-import { EventFormat, ScoreRules } from '../../api/types';
+import { CreateEventRequest, EventFormat, ScoreRules } from '../../api/types';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { focusFieldById } from '../../utils/formFocus';
-import { AlertCircle, ChevronLeft, Plus, Trash2, Users } from 'lucide-react';
+import { AlertCircle, ChevronLeft, Plus, Trash2, Trophy, Users } from 'lucide-react';
 import './EventSetup.css';
 
 interface ScoreRulesDraft {
@@ -108,6 +109,7 @@ export function EventSetup() {
     ]);
 
     const [loading, setLoading] = useState(false);
+    const [pendingEvent, setPendingEvent] = useState<CreateEventRequest | null>(null);
     const [errors, setErrors] = useState<EventFormErrors>(EMPTY_ERRORS);
 
     const clearTopologyErrors = () => {
@@ -330,7 +332,7 @@ export function EventSetup() {
         };
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!tournamentId) {
@@ -349,28 +351,38 @@ export function EventSetup() {
         }
 
         setErrors(EMPTY_ERRORS);
+        setPendingEvent({
+            name: eventName.trim(),
+            format,
+            pools: pools.map(pool => ({
+                name: pool.name,
+                teamNames: pool.teams.map(t => t.trim()).filter(Boolean)
+            })),
+            advancementPerPool: parsedAdvancement,
+            wildcardCount: parsedWildcards,
+            poolStageRules: parsedPoolRules,
+            ...(parsedPlayoffRules ? { playoffStageRules: parsedPlayoffRules } : {}),
+        });
+    };
+
+    const handleConfirmCreate = async () => {
+        if (!tournamentId || !pendingEvent || loading) return;
+
+        setErrors(EMPTY_ERRORS);
         setLoading(true);
 
         try {
-            const response = await createEvent(tournamentId, {
-                name: eventName.trim(),
-                format,
-                pools: pools.map(pool => ({
-                    name: pool.name,
-                    teamNames: pool.teams.map(t => t.trim()).filter(Boolean)
-                })),
-                advancementPerPool: parsedAdvancement,
-                wildcardCount: parsedWildcards,
-                poolStageRules: parsedPoolRules,
-                ...(parsedPlayoffRules ? { playoffStageRules: parsedPlayoffRules } : {}),
-            });
+            const response = await createEvent(tournamentId, pendingEvent);
 
             if (response.success) {
+                setPendingEvent(null);
                 navigate(`/tournaments/${tournamentId}`);
             } else {
+                setPendingEvent(null);
                 setErrors({ ...EMPTY_ERRORS, submitError: response.error || 'Failed to create event' });
             }
         } catch (err) {
+            setPendingEvent(null);
             setErrors({ ...EMPTY_ERRORS, submitError: 'An unexpected error occurred' });
             console.error(err);
         } finally {
@@ -731,14 +743,32 @@ export function EventSetup() {
                             Construct your event by adding pools and teams.
                         </p>
                         <ul>
-                            <li><strong>Pools:</strong> Add as many as needed (A, B, C...)</li>
+                            <li><strong>Pools:</strong> Add as many as needed (A, B, C...).</li>
                             <li><strong>Teams:</strong> Minimum 2 per pool.</li>
                             <li><strong>Scoring:</strong> Round-robin within pools.</li>
-                            <li><strong>Playoffs:</strong> Top 2 from EACH pool advance.</li>
+                            <li><strong>Playoffs:</strong> Top teams from each pool advance and cross-seed into Round 1.</li>
+                            <li><strong>Wildcards:</strong> Extra playoff spots awarded to the best non-advancing teams across all pools once pool play finishes (ranked by wins, point differential, then points for). Must be an even number since wildcards pair off against each other in Round 1.</li>
                         </ul>
                     </div>
                 </div>
             </div>
+
+            <ConfirmDialog
+                isOpen={Boolean(pendingEvent)}
+                title="Create Event?"
+                message="Are you sure you want to create this event?"
+                icon={<Trophy size={22} />}
+                confirmLabel="Yes"
+                cancelLabel="Cancel"
+                loadingLabel="Creating..."
+                isLoading={loading}
+                onConfirm={handleConfirmCreate}
+                onCancel={() => {
+                    if (!loading) {
+                        setPendingEvent(null);
+                    }
+                }}
+            />
         </div>
     );
 }

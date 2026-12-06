@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Calendar, Plus, Trophy } from 'lucide-react';
-import { Tournament } from '../../api/types';
+import { CreateTournamentRequest, Tournament } from '../../api/types';
 import { getTournaments, createTournament } from '../../api';
 import { Header } from '../../components/Header/Header';
 import { LoadingState } from '../../components/LoadingState/LoadingState';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { Modal } from '../../components/Modal/Modal';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { CharacterCounter } from '../../components/CharacterCounter/CharacterCounter';
 import { focusFieldById } from '../../utils/formFocus';
 import './TournamentsPage.css';
@@ -30,6 +31,8 @@ export function TournamentsPage() {
     const [newEndDate, setNewEndDate] = useState('');
     const [error, setError] = useState('');
     const [fieldErrors, setFieldErrors] = useState<TournamentFormErrors>({});
+    const [pendingTournament, setPendingTournament] = useState<CreateTournamentRequest | null>(null);
+    const [isCreating, setIsCreating] = useState(false);
 
     const nameOverLimit = newTournamentName.length > NAME_MAX_LENGTH;
     const descriptionOverLimit = newTournamentDescription.length > DESCRIPTION_MAX_LENGTH;
@@ -47,8 +50,16 @@ export function TournamentsPage() {
         init();
     }, []);
 
-    const handleCreateTournament = async (e: React.FormEvent) => {
+    const handleCloseCreateModal = () => {
+        if (isCreating || pendingTournament) return;
+        setShowCreateModal(false);
+        setFieldErrors({});
+        setError('');
+    };
+
+    const handleCreateTournament = (e: React.FormEvent) => {
         e.preventDefault();
+        if (isCreating || nameOverLimit || descriptionOverLimit) return;
         setError('');
 
         const nextErrors: TournamentFormErrors = {};
@@ -66,25 +77,43 @@ export function TournamentsPage() {
         }
 
         setFieldErrors({});
-
-        const result = await createTournament({
+        setPendingTournament({
             name: newTournamentName.trim(),
             description: newTournamentDescription.trim() || undefined,
             startDate: newStartDate || undefined,
             endDate: newEndDate || undefined,
         });
+    };
 
-        if (result.success) {
-            setTournaments(prev => [result.data, ...prev]);
-            setShowCreateModal(false);
-            setNewTournamentName('');
-            setNewTournamentDescription('');
-            setNewStartDate('');
-            setNewEndDate('');
-            // Navigate to the new tournament
-            navigate(`/tournaments/${result.data.id}`);
-        } else {
-            setError(result.error || 'Failed to create tournament');
+    const handleConfirmCreateTournament = async () => {
+        if (!pendingTournament || isCreating) return;
+
+        setIsCreating(true);
+        setError('');
+
+        try {
+            const result = await createTournament(pendingTournament);
+
+            if (result.success) {
+                setTournaments(prev => [result.data, ...prev]);
+                setPendingTournament(null);
+                setShowCreateModal(false);
+                setNewTournamentName('');
+                setNewTournamentDescription('');
+                setNewStartDate('');
+                setNewEndDate('');
+                // Navigate to the new tournament
+                navigate(`/tournaments/${result.data.id}`);
+            } else {
+                setPendingTournament(null);
+                setError(result.error || 'Failed to create tournament');
+            }
+        } catch (err) {
+            setPendingTournament(null);
+            setError('An unexpected error occurred');
+            console.error(err);
+        } finally {
+            setIsCreating(false);
         }
     };
 
@@ -181,7 +210,7 @@ export function TournamentsPage() {
 
             {/* Create Tournament Modal */}
             {showCreateModal && (
-                <Modal onClose={() => { setShowCreateModal(false); setFieldErrors({}); setError(''); }}>
+                <Modal onClose={handleCloseCreateModal}>
                     <h2>Create New Tournament</h2>
                     <form onSubmit={handleCreateTournament} noValidate>
                         <div className="form-group">
@@ -271,14 +300,15 @@ export function TournamentsPage() {
                             <button
                                 type="button"
                                 className="modal-btn-secondary"
-                                onClick={() => { setShowCreateModal(false); setFieldErrors({}); setError(''); }}
+                                onClick={handleCloseCreateModal}
+                                disabled={isCreating}
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 className="modal-btn-primary"
-                                disabled={nameOverLimit || descriptionOverLimit}
+                                disabled={isCreating || nameOverLimit || descriptionOverLimit}
                             >
                                 Create Tournament
                             </button>
@@ -286,6 +316,23 @@ export function TournamentsPage() {
                     </form>
                 </Modal>
             )}
+
+            <ConfirmDialog
+                isOpen={Boolean(pendingTournament)}
+                title="Create Tournament?"
+                message="Are you sure you want to create this tournament?"
+                icon={<Calendar size={22} />}
+                confirmLabel="Yes"
+                cancelLabel="Cancel"
+                loadingLabel="Creating..."
+                isLoading={isCreating}
+                onConfirm={handleConfirmCreateTournament}
+                onCancel={() => {
+                    if (!isCreating) {
+                        setPendingTournament(null);
+                    }
+                }}
+            />
         </div>
     );
 }
